@@ -50,6 +50,18 @@ if (fs.existsSync(soundsSrc)) {
   }
 }
 
+// Copy 58 animated 2.5D action sticker GIFs into dist/stickers/ for the LINE-Sticker Studio UI
+const gifsSrc = path.join(ROOT, 'docs/gifs');
+const stickersDst = path.join(DIST, 'stickers');
+if (fs.existsSync(gifsSrc)) {
+  fs.mkdirSync(stickersDst, { recursive: true });
+  for (const fn of fs.readdirSync(gifsSrc)) {
+    if (fn.endsWith('.gif') && !fn.startsWith('3d_')) {
+      fs.copyFileSync(path.join(gifsSrc, fn), path.join(stickersDst, fn));
+    }
+  }
+}
+
 // Combine standalone 2D sprite/physics CSS + framework-free UI & objects layer CSS
 const combinedCss =
   fs.readFileSync(path.join(ROOT, 'packages/renderer-2d/httyc.css'), 'utf8') +
@@ -74,6 +86,79 @@ export interface HttycFeedbackEntry {
   text: string;
   behavior?: string;
   ts: number;
+}
+export interface ActionSoundConfig {
+  cue?: string;
+  url?: string;
+  volume: number;
+  playbackRate: number;
+  maxDurationMs: number;
+  enabled: boolean;
+}
+export interface CatActionConfig {
+  id: string;
+  basePose: string;
+  title: string;
+  category: string;
+  caption: string;
+  emotes: string[];
+  talkbackReply: string;
+  keywords: string[];
+  durationSec: number;
+  autoWeight: number;
+  enabled: boolean;
+  sound: ActionSoundConfig;
+  previewUrl?: string;
+  custom?: boolean;
+}
+export type CatActionPatch = Partial<Omit<CatActionConfig, 'id' | 'basePose' | 'custom' | 'sound'>> & {
+  sound?: Partial<ActionSoundConfig>;
+};
+export interface ActionStickerPack {
+  schema: 'httyc-sticker-pack-v1';
+  packName: string;
+  exportedAt: string;
+  overrides: Record<string, CatActionPatch>;
+  customActions: CatActionConfig[];
+}
+export declare class CatAction {
+  readonly id: string;
+  readonly basePose: string;
+  readonly custom: boolean;
+  title: string;
+  category: string;
+  caption: string;
+  emotes: string[];
+  talkbackReply: string;
+  keywords: string[];
+  durationSec: number;
+  autoWeight: number;
+  enabled: boolean;
+  sound: ActionSoundConfig;
+  previewUrl: string;
+  constructor(config: CatActionConfig);
+  pickEmote(): string;
+  matchesText(input: string): boolean;
+  update(patch: CatActionPatch): void;
+  reset(): void;
+  isCustomized(): boolean;
+  toJSON(): CatActionConfig;
+}
+export declare class ActionRegistry {
+  readonly defaultSoundUrl: string;
+  constructor(opts?: { storageKey?: string; stickerBaseUrl?: string; defaultSoundUrl?: string });
+  onChange(cb: () => void): () => void;
+  list(category?: string): CatAction[];
+  categories(): string[];
+  get(id: string): CatAction | undefined;
+  update(id: string, patch: CatActionPatch): CatAction | null;
+  reset(id?: string): void;
+  clone(sourceId: string, overrides?: CatActionPatch): CatAction | null;
+  removeCustom(id: string): boolean;
+  matchTalkback(text: string): CatAction | null;
+  pickWeightedAutoAction(candidateIds: string[]): string | null;
+  exportPack(packName?: string): ActionStickerPack;
+  importPack(raw: string | ActionStickerPack): { ok: boolean; imported: number; error?: string };
 }
 export interface HttycWorldObject {
   readonly id: string;

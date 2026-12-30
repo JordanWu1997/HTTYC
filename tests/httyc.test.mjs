@@ -190,3 +190,86 @@ test('Real meow.mp3 asset is bundled and SoundAndTactile supports per-behavior r
   st.registerSound('hiss', '/sounds/httyc/hiss.mp3');
   assert.ok(st.listRegisteredSounds().includes('hiss'));
 });
+
+test('ActionRegistry seeds all 58 built-in CatAction instances across 4 categories', async () => {
+  const { ActionRegistry, CatAction } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const reg = new ActionRegistry({ storageKey: '' });
+  const all = reg.list();
+  assert.equal(all.length, 58);
+  assert.equal(reg.categories().length, 4);
+  for (const act of all) {
+    assert.ok(act instanceof CatAction);
+    assert.ok(act.title.length > 0 && act.basePose.length > 0);
+    assert.ok(Array.isArray(act.emotes) && act.emotes.length >= 1);
+    assert.ok(act.durationSec > 0);
+    assert.equal(typeof act.sound.volume, 'number');
+  }
+});
+
+test('ActionRegistry supports per-action tuning, keyword sanitization, talkback match, and reset', async () => {
+  const { ActionRegistry } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const reg = new ActionRegistry({ storageKey: '' });
+  const updated = reg.update('blep', {
+    emotes: ['😛 custom blep!'],
+    durationSec: 5.5,
+    sound: { playbackRate: 1.35, volume: 0.6 },
+    keywords: ['superblep', '   ', ''],
+  });
+  assert.ok(updated);
+  assert.equal(updated.isCustomized(), true);
+  assert.deepEqual(updated.keywords, ['superblep']);
+  assert.equal(updated.durationSec, 5.5);
+  assert.equal(updated.sound.playbackRate, 1.35);
+  assert.equal(reg.matchTalkback('please superblep now')?.id, 'blep');
+  assert.equal(reg.matchTalkback('unrelated sentence'), null);
+
+  reg.reset('blep');
+  const restored = reg.get('blep');
+  assert.equal(restored.isCustomized(), false);
+  assert.notEqual(restored.durationSec, 5.5);
+});
+
+test('ActionRegistry clones poses into custom stickers and prevents deleting built-ins', async () => {
+  const { ActionRegistry } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const reg = new ActionRegistry({ storageKey: '' });
+  const custom = reg.clone('headbonk', {
+    title: '💥 Mega Bonk',
+    emotes: ['BONK!'],
+    keywords: ['megabonk'],
+  });
+  assert.ok(custom && custom.custom === true);
+  assert.equal(custom.basePose, 'headbonk');
+  assert.equal(reg.get(custom.id)?.title, '💥 Mega Bonk');
+  assert.equal(reg.matchTalkback('give me a megabonk')?.id, custom.id);
+  assert.equal(reg.removeCustom('blep'), false);
+  assert.equal(reg.removeCustom(custom.id), true);
+  assert.equal(reg.get(custom.id), undefined);
+});
+
+test('ActionRegistry exportPack / importPack round-trips safely and rejects bad JSON', async () => {
+  const { ActionRegistry } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const regA = new ActionRegistry({ storageKey: '' });
+  regA.update('slow_blink', { talkbackReply: '💕 Super slow blink!', autoWeight: 2.5 });
+  const cloned = regA.clone('zoomie', { title: '🚀 Turbo Zoomie', keywords: ['turbozoom'] });
+  const packJson = JSON.stringify(regA.exportPack('My Cat Pack'));
+
+  const regB = new ActionRegistry({ storageKey: '' });
+  const bad = regB.importPack('{not valid json');
+  assert.equal(bad.ok, false);
+  assert.equal(regB.list().length, 58);
+
+  const ok = regB.importPack(packJson);
+  assert.equal(ok.ok, true);
+  assert.ok(ok.imported >= 2);
+  assert.equal(regB.get('slow_blink')?.talkbackReply, '💕 Super slow blink!');
+  assert.equal(regB.get(cloned.id)?.title, '🚀 Turbo Zoomie');
+});
+
+test('ActionRegistry guards disabled auto-roam pool and empty emotes fallback', async () => {
+  const { ActionRegistry } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const reg = new ActionRegistry({ storageKey: '' });
+  reg.update('blep', { enabled: false, emotes: [] });
+  reg.update('yawn', { autoWeight: 0 });
+  assert.equal(reg.pickWeightedAutoAction(['blep', 'yawn']), null);
+  assert.equal(reg.get('blep')?.pickEmote(), reg.get('blep')?.title);
+});

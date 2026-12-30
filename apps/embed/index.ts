@@ -12,6 +12,18 @@ export {
 } from './runtime';
 
 export {
+  CatAction,
+  ActionRegistry,
+  createDefaultActionConfigs,
+  MAX_CUSTOM_AUDIO_DATA_URL_BYTES,
+  type ActionSoundConfig,
+  type CatActionConfig,
+  type CatActionPatch,
+  type ActionRegistryOptions,
+  type ActionStickerPack,
+} from '../../packages/actions/index';
+
+export {
   ObjectRegistry,
   createDefaultObjectRegistry,
   BaseCareObject,
