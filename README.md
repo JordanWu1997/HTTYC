@@ -20,7 +20,7 @@ A standalone, framework-free **2.5D autonomous cat companion SDK** extracted fro
 ## Quickstart
 ```bash
 npm run build        # emits dist/httyc.es.js, dist/httyc.css, dist/index.d.ts
-npm test             # runs Node built-in unit tests (physics, navigation, world objects, schema, LLM client)
+npm test             # runs 18 Node built-in unit tests (physics, objects, OOP actions, sticker packs, audio, LLM client)
 npm run playground   # serves apps/playground/ at http://127.0.0.1:5173/
 ```
 
@@ -48,6 +48,10 @@ pet.setCoat('obsidian');       // decoupled from website light/dark theme!
 pet.setTestMode(true);         // loop selected behavior without random switching
 pet.talkToCat('slow blink');   // triggers behavior + sound + feline text reply
 pet.registerSound('hiss', '/sounds/hiss.mp3'); // extensible per-behavior audio
+pet.actions.update('blep', { emotes: ['😛 custom!'], sound: { playbackRate: 1.3 } });
+pet.actions.clone('headbonk', { title: '💥 Mega Bonk', keywords: ['megabonk'] });
+const packJson = JSON.stringify(pet.exportActionPack('My Pack'));
+pet.importActionPack(packJson);
 pet.setCareMode('objects');
 pet.setCursorTrackEnabled(true);
 pet.toggleObject('paper_box', true);
