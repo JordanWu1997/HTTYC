@@ -50,6 +50,8 @@ export {
   mountTrickBarPanel,
   mountConfigPanel,
   mountPlaygroundArena,
+  mountStickerInspector,
+  validateAudioUpload,
   type BehaviorWardrobeEntry,
   type CareDockController,
   type TrickBarController,

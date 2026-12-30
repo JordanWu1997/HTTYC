@@ -1,7 +1,7 @@
 import type { ObjectRegistry } from '../objects/ObjectRegistry';
-import type { ActionRegistry } from '../actions/ActionRegistry';
+import { ActionRegistry } from '../actions/ActionRegistry';
 import type { HttycCareMode, HttycCoat } from '../objects/types';
-import { BEHAVIOR_GROUPS } from './behaviors';
+import { mountStickerInspector } from './StickerInspector';
 
 export interface PlaygroundArenaOptions {
   /** Optional lazy loader returning `{ Noir3DRenderer }` from `httyc/3d` to unlock live 3D Three.js mode! */
@@ -57,6 +57,7 @@ export function mountPlaygroundArena(
   if (!container) return () => {};
   const doc = container.ownerDocument || document;
   const has3D = typeof opts.load3DRenderer === 'function';
+  const actionRegistry = ctrl.actions ?? new ActionRegistry({ storageKey: '' });
 
   const allObjects = ctrl.objects.list().filter((o) => o.showInToybox !== false);
   const careObjectsHtml = allObjects
@@ -74,16 +75,22 @@ export function mountPlaygroundArena(
     )
     .join('');
 
-  const behaviorsHtml = BEHAVIOR_GROUPS.map(
-    (g, idx) =>
-      `<p class="httyc-cfg-subhead">${escHtml(g.title)}</p><div class="httyc-cfg-grid-3">${g.items
-        .map(([act, lbl]) => `<button type="button" data-pg-act="${act}" class="httyc-cfg-act-btn">${lbl}</button>`)
-        .join('')}${
-        idx === BEHAVIOR_GROUPS.length - 1
-          ? `<button type="button" data-pg-rand class="httyc-cfg-act-btn httyc-cfg-act-accent">🎲 Random Trick</button>`
-          : ''
-      }</div>`
-  ).join('');
+  const shortCategoryLabel = (cat: string) => {
+    if (cat.startsWith('Face')) return 'Face & Ears';
+    if (cat.startsWith('Paws')) return 'Paws & Beans';
+    if (cat.startsWith('Care')) return 'Care & Rest';
+    if (cat.startsWith('Playground')) return 'Acrobatics';
+    return cat;
+  };
+
+  const catButtonsHtml = ['All', ...actionRegistry.categories(), 'Custom']
+    .map(
+      (cat, idx) =>
+        `<button type="button" data-stk-cat="${escHtml(cat)}" class="httyc-stk-cat-btn${idx === 0 ? ' is-active' : ''}" aria-pressed="${idx === 0 ? 'true' : 'false'}">${
+          cat === 'Custom' ? '★ Custom / Tuned' : escHtml(shortCategoryLabel(cat))
+        }</button>`
+    )
+    .join('');
 
   const root = doc.createElement('div');
   root.className = 'httyc-pg-card';
@@ -130,7 +137,7 @@ export function mountPlaygroundArena(
 
     <div class="httyc-pg-tabs" role="tablist" aria-label="Playground Tools">
       <button type="button" role="tab" data-pg-tab="objects" aria-selected="true" class="httyc-pg-tab is-active">🧰 World Objects</button>
-      <button type="button" role="tab" data-pg-tab="behaviors" aria-selected="false" class="httyc-pg-tab">🎭 Realistic Behaviors (58)</button>
+      <button type="button" role="tab" data-pg-tab="behaviors" aria-selected="false" class="httyc-pg-tab">🎨 Stickers (<span data-stk-total>${actionRegistry.list().length}</span>)</button>
       <button type="button" data-pg-rand class="httyc-pg-tab httyc-pg-tab-accent">🎲 Random</button>
     </div>
 
@@ -142,7 +149,20 @@ export function mountPlaygroundArena(
     </div>
 
     <div data-pg-panel="behaviors" class="httyc-pg-panel hidden">
-      ${behaviorsHtml}
+      <div class="httyc-stk-toolbar">
+        <input type="search" data-stk-search class="httyc-cfg-input httyc-stk-search" placeholder="Search stickers, emotes, or keywords…" aria-label="Search cat stickers" />
+        <div class="httyc-stk-pack-btns">
+          <button type="button" data-stk-export class="httyc-cfg-btn" title="Export tuned stickers &amp; custom clones as JSON pack">⬇ Export Pack</button>
+          <label class="httyc-cfg-btn httyc-stk-upload-btn" title="Import a LINE-style HTTYC Sticker Pack (.json)">
+            ⬆ Import Pack
+            <input type="file" data-stk-import accept=".json,application/json" style="display:none;" />
+          </label>
+        </div>
+      </div>
+      <p data-stk-pack-msg class="httyc-stk-status hidden"></p>
+      <div class="httyc-stk-cats" role="group" aria-label="Sticker Categories">${catButtonsHtml}</div>
+      <div data-stk-inspector class="hidden"></div>
+      <div data-stk-grid class="httyc-stk-grid"></div>
     </div>
   `;
 
@@ -162,6 +182,190 @@ export function mountPlaygroundArena(
   const tabBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-pg-tab]') || []);
   const panels = Array.from(root.querySelectorAll?.<HTMLElement>('[data-pg-panel]') || []);
   const renderBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-pg-render]') || []);
+  const stkTotalEl = root.querySelector?.<HTMLElement>('[data-stk-total]') || null;
+  const stkSearchEl = root.querySelector?.<HTMLInputElement>('[data-stk-search]') || null;
+  const stkCatBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-stk-cat]') || []);
+  const stkInspectorEl = root.querySelector?.<HTMLElement>('[data-stk-inspector]') || null;
+  const stkGridEl = root.querySelector?.<HTMLElement>('[data-stk-grid]') || null;
+  const stkPackMsgEl = root.querySelector?.<HTMLElement>('[data-stk-pack-msg]') || null;
+
+  let activeStkCategory = 'All';
+  let stkSearchQuery = '';
+  let inspectedActionId: string | null = null;
+  let lastGridSig = '';
+
+  const showPackMsg = (msg: string, isErr = false) => {
+    if (!stkPackMsgEl) return;
+    stkPackMsgEl.textContent = msg;
+    stkPackMsgEl.classList.toggle('is-err', isErr);
+    stkPackMsgEl.classList.toggle('hidden', !msg);
+  };
+
+  const playStickerAction = (id: string) => {
+    const act = actionRegistry.get(id);
+    ctrl.startBehavior(id);
+    renderer3d?.setBehavior(act?.basePose || id);
+  };
+
+  const inspector = mountStickerInspector(stkInspectorEl, {
+    registry: actionRegistry,
+    getSelectedId: () => inspectedActionId,
+    onClose: () => {
+      inspectedActionId = null;
+      inspector.sync();
+      renderStickerGrid(true);
+    },
+    onPlay: (id) => playStickerAction(id),
+    onTestSound: (id) => ctrl.previewActionSound?.(id),
+    onSelect: (id) => {
+      inspectedActionId = id;
+      renderStickerGrid(true);
+      inspector.sync();
+    },
+  });
+
+  const renderStickerGrid = (force = false) => {
+    if (!stkGridEl) return;
+    const allActions = actionRegistry.list();
+    if (stkTotalEl) stkTotalEl.textContent = String(allActions.length);
+    const q = stkSearchQuery.trim().toLowerCase();
+    const filtered = actionRegistry.list(activeStkCategory).filter((a) => {
+      if (!q) return true;
+      return (
+        a.title.toLowerCase().includes(q) ||
+        a.id.toLowerCase().includes(q) ||
+        a.caption.toLowerCase().includes(q) ||
+        a.keywords.some((k) => k.toLowerCase().includes(q)) ||
+        a.emotes.some((e) => e.toLowerCase().includes(q))
+      );
+    });
+    const activeId = ctrl.getActiveActionId?.() || ctrl.getCurrentBehavior();
+    const sig = `${activeStkCategory}|${q}|${inspectedActionId || ''}|${filtered
+      .map((a) => `${a.id}:${a.title}:${a.isCustomized() ? 1 : 0}:${a.enabled ? 1 : 0}:${a.sound.enabled ? 1 : 0}`)
+      .join(',')}`;
+
+    if (!force && sig === lastGridSig) {
+      // Fast-path: only update active class without rebuilding img nodes!
+      Array.from(stkGridEl.querySelectorAll<HTMLElement>('[data-pg-act]')).forEach((card) => {
+        card.classList.toggle('is-active', card.dataset.pgAct === activeId);
+        card.classList.toggle('is-editing', card.dataset.pgAct === inspectedActionId);
+      });
+      return;
+    }
+    lastGridSig = sig;
+
+    if (!filtered.length) {
+      stkGridEl.innerHTML = `<p class="httyc-cfg-hint" style="grid-column:1/-1;text-align:center;padding:1.25rem 0;">No stickers match "${escHtml(stkSearchQuery || activeStkCategory)}". Tap <strong>⚙</strong> on any sticker to customize or clone one!</p>`;
+      return;
+    }
+
+    stkGridEl.innerHTML = filtered
+      .map((a) => {
+        const isActive = a.id === activeId;
+        const isEditing = a.id === inspectedActionId;
+        const badges: string[] = [];
+        if (a.custom) badges.push('<span class="httyc-stk-pill is-custom" title="Cloned custom sticker">★</span>');
+        else if (a.isCustomized()) badges.push('<span class="httyc-stk-pill is-tuned" title="User customized">✎</span>');
+        if (!a.enabled) badges.push('<span class="httyc-stk-pill" title="Disabled in auto-roam">⏸</span>');
+        else if (!a.sound.enabled) badges.push('<span class="httyc-stk-pill" title="Sound muted for this action">🔇</span>');
+
+        return `
+          <div class="httyc-stk-card${isActive ? ' is-active' : ''}${isEditing ? ' is-editing' : ''}${!a.enabled ? ' is-disabled' : ''}" data-pg-act="${escHtml(a.id)}" role="button" tabindex="0" title="${escHtml(a.caption || a.title)}">
+            <div class="httyc-stk-card-top">
+              <div class="httyc-stk-pills">${badges.join('')}</div>
+              <button type="button" data-stk-tune="${escHtml(a.id)}" class="httyc-stk-tune-btn" title="Tune sound, text &amp; properties" aria-label="Tune ${escHtml(a.title)}">⚙</button>
+            </div>
+            <div class="httyc-stk-thumb">
+              ${a.previewUrl ? `<img src="${escHtml(a.previewUrl)}" alt="${escHtml(a.title)}" loading="lazy" decoding="async" />` : '<span class="httyc-stk-thumb-fallback">🐱</span>'}
+            </div>
+            <div class="httyc-stk-label">${escHtml(a.title)}</div>
+          </div>
+        `;
+      })
+      .join('');
+  };
+
+  stkGridEl?.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement | null;
+    const tuneBtn = target?.closest<HTMLButtonElement>('[data-stk-tune]');
+    if (tuneBtn) {
+      e.stopPropagation();
+      const id = tuneBtn.dataset.stkTune || '';
+      inspectedActionId = inspectedActionId === id ? null : id;
+      inspector.sync();
+      renderStickerGrid(true);
+      return;
+    }
+    const card = target?.closest<HTMLElement>('[data-pg-act]');
+    if (card?.dataset.pgAct) {
+      playStickerAction(card.dataset.pgAct);
+    }
+  });
+
+  stkGridEl?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-pg-act]');
+    if (card?.dataset.pgAct && !(e.target as HTMLElement)?.closest('[data-stk-tune]')) {
+      e.preventDefault();
+      playStickerAction(card.dataset.pgAct);
+    }
+  });
+
+  stkCatBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      activeStkCategory = b.dataset?.stkCat || 'All';
+      stkCatBtns.forEach((btn) => {
+        const active = btn.dataset?.stkCat === activeStkCategory;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      renderStickerGrid(true);
+    });
+  });
+
+  stkSearchEl?.addEventListener('input', () => {
+    stkSearchQuery = stkSearchEl.value || '';
+    renderStickerGrid(true);
+  });
+
+  root.querySelector('[data-stk-export]')?.addEventListener('click', () => {
+    const pack = actionRegistry.exportPack(`${ctrl.getName()} Sticker Pack`);
+    const json = JSON.stringify(pack, null, 2);
+    try {
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = doc.createElement('a');
+      a.href = url;
+      a.download = `httyc-sticker-pack-${ctrl.getName().toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
+      doc.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showPackMsg(`Exported sticker pack (${Object.keys(pack.overrides).length} tuned, ${pack.customActions.length} custom)!`, false);
+    } catch {
+      showPackMsg('Pack export failed in this browser.', true);
+    }
+  });
+
+  const stkImportIn = root.querySelector<HTMLInputElement>('[data-stk-import]');
+  stkImportIn?.addEventListener('change', () => {
+    const file = stkImportIn.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = actionRegistry.importPack(String(reader.result || ''));
+      if (res.ok) {
+        showPackMsg(`Imported sticker pack (${res.imported} action entries applied)!`, false);
+        renderStickerGrid(true);
+        inspector.sync();
+      } else {
+        showPackMsg(`Import failed: ${res.error || 'Invalid JSON'}`, true);
+      }
+    };
+    reader.onerror = () => showPackMsg('Could not read JSON file.', true);
+    reader.readAsText(file);
+    stkImportIn.value = '';
+  });
 
   let renderMode: '2.5d' | '3d' = '2.5d';
   let renderer3d: any = null;
@@ -266,16 +470,6 @@ export function mountPlaygroundArena(
     });
   });
 
-  Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-pg-act]') || []).forEach((b) => {
-    b.addEventListener('click', () => {
-      const act = b.dataset?.pgAct;
-      if (act) {
-        ctrl.startBehavior(act);
-        renderer3d?.setBehavior(act);
-      }
-    });
-  });
-
   Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-pg-rand]') || []).forEach((b) => {
     b.addEventListener('click', () => {
       ctrl.playRandomTrick();
@@ -345,9 +539,8 @@ export function mountPlaygroundArena(
       renderer3d.setCoat?.(coat);
       renderer3d.setBehavior?.(curAct);
     }
-    Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-pg-act]') || []).forEach((b) => {
-      b.classList.toggle('is-active', b.dataset?.pgAct === curAct);
-    });
+    renderStickerGrid(false);
+    inspector.sync();
     Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-pg-obj]') || []).forEach((b) => {
       const id = b.dataset?.pgObj;
       if (id) b.classList.toggle('is-active', Boolean(ctrl.objects.get(id)?.isActive()));
@@ -359,6 +552,7 @@ export function mountPlaygroundArena(
 
   return () => {
     stop3D();
+    inspector.destroy();
     if (ctrl.isStageConfined() && arenaEl) ctrl.setStageConfined(false, arenaEl);
     unsub();
     root.remove?.();

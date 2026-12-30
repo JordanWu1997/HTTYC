@@ -280,3 +280,10 @@ test('SoundAndTactile.playSpec respects muted-by-default constraint', async () =
   assert.equal(typeof st.playSpec, 'function');
   assert.equal(st.playSpec({ url: '/sounds/httyc/meow.mp3', volume: 0.5, playbackRate: 1.2, maxDurationMs: 800 }, true), false);
 });
+
+test('validateAudioUpload rejects non-audio files and oversized clips cleanly', async () => {
+  const { validateAudioUpload } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  assert.equal(validateAudioUpload({ name: 'pic.png', type: 'image/png', size: 1024 }).ok, false);
+  assert.equal(validateAudioUpload({ name: 'huge.mp3', type: 'audio/mpeg', size: 600 * 1024 }).ok, false);
+  assert.equal(validateAudioUpload({ name: 'purr.mp3', type: 'audio/mpeg', size: 95 * 1024 }).ok, true);
+});
