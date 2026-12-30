@@ -64,14 +64,48 @@ pet.destroy();
 - **As Purrfolio's embedded companion:** Purrfolio runs `npm run sync:httyc` to copy `dist/httyc.es.js` + `dist/httyc.css` into `src/vendor/httyc/` and mounts the companion controls on its dedicated `/kitty/` integration page. All website-mutating LLM actions stay strictly in Purrfolio.
 - **Standalone / future Linux Desktop Pet:** Enable **External OpenAI Gateway (`/v1/*`)** in Purrfolio Studio → LLM Settings (disabled by default), generate a Bearer key, add your origin to Allowed CORS Origins, and point `HttycLlmClient` (or the Playground panel) at `https://<your-domain>/v1`.
 
+## 🎨 OOP Cat Actions & LINE-Sticker Studio
+
+Every one of HTTYC's 58 cat behaviors is modeled as a self-contained OOP **`CatAction`** instance managed by **`ActionRegistry`** (`packages/actions/`), mirroring the LINE Sticker Store paradigm: browse square animated stickers, tap to play (or loop continuously in `🧪 Test Loop`), click **`⚙`** to tune sound, text, keywords, duration, and auto-roam weight action-by-action, clone any pose with **`✨ Clone as New Sticker`**, and share packs via **`httyc-sticker-pack-v1` JSON Export/Import**.
+
+| Property | Type | What You Can Tune |
+| --- | --- | --- |
+| `title` | `string` | Display label shown on the sticker card and inspector header |
+| `emotes[]` | `string[]` | Floating speech/emote bubbles rotated when the action plays |
+| `talkbackReply` | `string` | Reply printed inside the interactive Kitty Talkback feed |
+| `keywords[]` | `string[]` | EN / CJK trigger words that fire this sticker from Talkback |
+| `sound` | `object` | `{ url / upload <= 360 KB, volume, playbackRate, maxDurationMs, enabled }` |
+| `durationSec` | `number` | How long the pose holds before transitioning (`0.5–30s`) |
+| `autoWeight` | `number` | Autonomous roaming frequency (`0 = Manual Only` up to `5×`) |
+| `enabled` | `boolean` | Enable/disable this action during autonomous roaming |
+| `basePose` | `string` | Verified 2.5D / 3D animation pose inherited by cloned custom stickers |
+
+<table>
+  <tr>
+    <td width="72%" valign="top">
+      <img src="./docs/assets/sticker-studio-pc.png" alt="Desktop LINE-Sticker Studio — 6-column sticker grid with inline StickerInspector action tuner" />
+      <p align="center"><em>Desktop — 6-column LINE-Sticker Grid &amp; Inline <code>StickerInspector</code> (Text, Talkback, Audio Upload, Pitch, Volume &amp; Auto-Roam)</em></p>
+    </td>
+    <td width="28%" valign="top">
+      <img src="./docs/assets/sticker-studio-phone.png" alt="Mobile LINE-Sticker Studio — 2-column responsive animated sticker browser" />
+      <p align="center"><em>Mobile (390×844) — 2-column Sticker Browser</em></p>
+    </td>
+  </tr>
+</table>
+
 ## 🧊 Optional 3D Three.js Renderer (`httyc/3d`)
 
 Need true 3D orbital views? HTTYC ships an optional, lazy-loaded **Three.js WebGL 3D cat renderer** (`packages/renderer-3d/Noir3DRenderer.ts`, `dist/httyc-3d.es.js`) that shares all **58 behaviors**, decoupled Calico/Obsidian procedural coat textures, 3D pink toe beans, 5-segment articulated tail, and interactive 360° drag-to-orbit while keeping the core 2.5D SDK (`dist/httyc.es.js`) 100% zero-dependency. All 3D demos below use the same warm light-mode studio backdrop as the 2.5D wardrobe.
 
 | 3D Showcase | 3D Showcase | 3D Showcase |
 | :---: | :---: | :---: |
-| ![3D Calico Turntable](./docs/gifs/3d_turntable_calico.gif)<br/>**3D Calico Turntable** (`slow_blink`)<br/><sub>360° orbital view with procedural Calico coat & floating 3D heart.</sub> | ![3D Obsidian Turntable](./docs/gifs/3d_turntable_obsidian.gif)<br/>**3D Obsidian Turntable** (`blep`)<br/><sub>Sleek velvety Obsidian coat on light studio backdrop with luminous amber eyes & blep.</sub> | ![3D 3AM Zoomies](./docs/gifs/3d_zoomie.gif)<br/>**3D 3AM Zoomies** (`zoomie`)<br/><sub>True 3D mid-air bounding 4-legged gallop & dynamic contact shadow.</sub> |
-| ![3D Toe Beans](./docs/gifs/3d_show_beans.gif)<br/>**3D Toe Beans** (`show_beans`)<br/><sub>Real 3D pink toe-bean pads raised on the same 4 articulated legs.</sub> | ![3D Belly Roll](./docs/gifs/3d_belly_trap.gif)<br/>**3D Belly Roll** (`belly_trap`)<br/><sub>Obsidian coat full 3D roll onto back showing all 4 pink-padded paws & happy eyes.</sub> | ![3D Ear Scratch](./docs/gifs/3d_hind_scratch.gif)<br/>**3D Ear Scratch** (`hind_scratch`)<br/><sub>Articulated 3D right hind leg fluttering behind the tilted ear.</sub> |
+| ![3D Calico Turntable](./docs/gifs/3d_light_turntable_calico.gif)<br/>**3D Calico Turntable** (`slow_blink`)<br/><sub>360° orbital view with procedural Calico coat & floating 3D heart.</sub> | ![3D Obsidian Turntable](./docs/gifs/3d_light_turntable_obsidian.gif)<br/>**3D Obsidian Turntable** (`blep`)<br/><sub>Sleek velvety Obsidian coat on light studio backdrop with luminous amber eyes & blep.</sub> | ![3D 3AM Zoomies](./docs/gifs/3d_light_zoomie.gif)<br/>**3D 3AM Zoomies** (`zoomie`)<br/><sub>True 3D mid-air bounding 4-legged gallop & dynamic contact shadow.</sub> |
+| ![3D Toe Beans](./docs/gifs/3d_light_show_beans.gif)<br/>**3D Toe Beans** (`show_beans`)<br/><sub>Real 3D pink toe-bean pads raised on the same 4 articulated legs.</sub> | ![3D Belly Roll](./docs/gifs/3d_light_belly_trap.gif)<br/>**3D Belly Roll** (`belly_trap`)<br/><sub>Obsidian coat full 3D roll onto back showing all 4 pink-padded paws & happy eyes.</sub> | ![3D Ear Scratch](./docs/gifs/3d_light_hind_scratch.gif)<br/>**3D Ear Scratch** (`hind_scratch`)<br/><sub>Articulated 3D right hind leg fluttering behind the tilted ear.</sub> |
+
+<p align="center">
+  <img src="./docs/assets/demo-3d-light-mode.png" alt="Live 3D Obsidian Noir on a light-mode page demonstrating decoupled coat and theme" width="85%" /><br/>
+  <sub><em>Live Three.js 3D mode with <strong>Obsidian coat</strong> on a warm <strong>light-mode page</strong> (coat color is decoupled from website theme), plus <code>🧪 Test Loop</code> and Kitty Talkback.</em></sub>
+</p>
 
 ```ts
 pet.mountPlaygroundArena(document.getElementById('httyc-arena'), {
