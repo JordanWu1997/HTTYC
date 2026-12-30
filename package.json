@@ -17,7 +17,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/httyc.test.mjs",
-    "playground": "node scripts/serve-playground.mjs"
+    "playground": "node scripts/serve-playground.mjs",
+    "gifs": "node scripts/render-behavior-gifs.mjs"
   },
   "devDependencies": {}
 }

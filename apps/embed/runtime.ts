@@ -896,6 +896,12 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     | 'crab_walk'
     | 'croissant_nap'
     | 'reading_buddy'
+    | 'slow_blink'
+    | 'headbonk'
+    | 'hind_scratch'
+    | 'paw_shake'
+    | 'butt_wiggle'
+    | 'side_flop'
     | 'chase_feather'
     | 'catnip_rush'
     | 'climb'
@@ -1020,6 +1026,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       !useBack &&
       active &&
       (behavior === 'predator_stare' ||
+        behavior === 'butt_wiggle' ||
         behavior === 'stalk' ||
         behavior === 'crouch' ||
         behavior === 'jump_prepare' ||
@@ -1097,6 +1104,14 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     launcher.classList.toggle('cat-greebles', active && behavior === 'greebles');
     launcher.classList.toggle('cat-crab-walk', active && behavior === 'crab_walk');
     launcher.classList.toggle('cat-croissant', active && behavior === 'croissant_nap');
+    launcher.classList.toggle('cat-reading-buddy', active && behavior === 'reading_buddy');
+    launcher.classList.toggle('cat-slow-blink', active && behavior === 'slow_blink');
+    launcher.classList.toggle('cat-headbonk', active && behavior === 'headbonk');
+    launcher.classList.toggle('cat-hind-scratch', active && behavior === 'hind_scratch');
+    launcher.classList.toggle('cat-paw-shake', active && behavior === 'paw_shake');
+    launcher.classList.toggle('cat-butt-wiggle', active && behavior === 'butt_wiggle');
+    launcher.classList.toggle('cat-side-flop', active && behavior === 'side_flop');
+    launcher.classList.toggle('cat-external-care', careMode === 'objects');
     launcher.classList.toggle('cat-catnip', active && behavior === 'catnip_rush');
     launcher.classList.toggle('cat-zoomie', moving && !isSprinting && (((behavior === 'zoomie' || behavior === 'chase_yarn_toy' || behavior === 'chase_feather' || behavior === 'crab_walk') && onGround) || isChasing));
     launcher.classList.toggle('cat-cling', !isDragging && !_isWindowOpen() && behavior === 'cling_cursor');
@@ -1116,6 +1131,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     launcher.classList.toggle('cat-loaf', active && behavior === 'loaf');
     launcher.classList.toggle('cat-lucky', active && behavior === 'lucky');
     launcher.classList.toggle('cat-sleeping', active && (behavior === 'nap' || behavior === 'sunbeam_nap'));
+    launcher.classList.toggle('cat-sunbeam', active && behavior === 'sunbeam_nap');
+    launcher.classList.toggle('cat-yarn-play', active && behavior === 'yarn_play');
     launcher.classList.toggle('cat-happy', isHappy && !isDragging);
     syncEnergyUI(true);
   }
@@ -1838,8 +1855,36 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       showEmote('🥐 *croissant curl zZz*', 2800);
     } else if (next === 'reading_buddy') {
       readingBuddyOn = !readingBuddyOn;
-      stateTimer = 2.2;
-      showEmote(readingBuddyOn ? '📖 *Reading Buddy ON!*' : '📖 *Reading Buddy OFF*', 2000);
+      stateTimer = 3.2;
+      vx = 0; body.vx = 0;
+      showEmote(readingBuddyOn ? '📖 *Reading Buddy ON!*' : '📖 *quiet reading~*', 2200);
+    } else if (next === 'slow_blink') {
+      stateTimer = 3.4;
+      vx = 0; body.vx = 0;
+      soundTactile.playPurr();
+      showEmote('💕 *slow blink… I love you~*', 2400);
+    } else if (next === 'headbonk') {
+      stateTimer = 2.8;
+      vx = 0; body.vx = 0;
+      soundTactile.playPurr();
+      showEmote('🥰 *boop! affectionate headbonk ♥*', 2200);
+    } else if (next === 'hind_scratch') {
+      stateTimer = 2.6;
+      vx = 0; body.vx = 0;
+      showEmote('🦵 *itchy ear scritches~*', 2100);
+    } else if (next === 'paw_shake') {
+      stateTimer = 2.4;
+      vx = 0; body.vx = 0;
+      showEmote('💦 *ew! wet paw flick!*', 2100);
+    } else if (next === 'butt_wiggle') {
+      stateTimer = 2.8;
+      vx = 0; body.vx = 0;
+      showEmote('🎯 *wiggle wiggle… target locked!*', 2200);
+    } else if (next === 'side_flop') {
+      stateTimer = 4.2;
+      vx = 0; body.vx = 0;
+      soundTactile.playPurr();
+      showEmote('🫠 *big comfy trust flop~*', 2400);
     } else if (next === 'chase_feather') {
       if (!propsSim.feather.active) {
         toggleFeatherWand(true);
@@ -3065,7 +3110,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     });
   });
 
-  const TRICKS: CatBehavior[] = ['thinking', 'blep', 'yawn', 'lip_lick', 'ekekek', 'head_shake', 'chin_rub', 'sneeze', 'show_beans', 'spready_toes', 'screen_tap', 'belly_trap', 'bunny_kick', 'slow_poke', 'air_biscuits', 'ear_wash', 'tail_dangle', 'liquid_cat', 'tightrope', 'curtain_peek', 'greebles', 'crab_walk', 'croissant_nap', 'airplane_ears', 'radar_ears', 'tail_chase', 'scratch_post', 'sniff_inspect', 'sunbeam_nap', 'startle', 'peek_hide', 'eat', 'drink', 'stair_step', 'climb', 'pounce', 'hiss', 'puff', 'arch', 'knead', 'groom', 'stretch', 'back_sit', 'loaf', 'nap'];
+  const TRICKS: CatBehavior[] = ['thinking', 'blep', 'slow_blink', 'headbonk', 'yawn', 'lip_lick', 'ekekek', 'head_shake', 'chin_rub', 'sneeze', 'show_beans', 'spready_toes', 'screen_tap', 'belly_trap', 'bunny_kick', 'slow_poke', 'paw_shake', 'air_biscuits', 'ear_wash', 'hind_scratch', 'tail_dangle', 'liquid_cat', 'tightrope', 'curtain_peek', 'greebles', 'crab_walk', 'croissant_nap', 'side_flop', 'butt_wiggle', 'reading_buddy', 'airplane_ears', 'radar_ears', 'tail_chase', 'scratch_post', 'sniff_inspect', 'sunbeam_nap', 'startle', 'peek_hide', 'eat', 'drink', 'stair_step', 'climb', 'pounce', 'hiss', 'puff', 'arch', 'knead', 'groom', 'stretch', 'back_sit', 'loaf', 'lucky', 'nap'];
   let trickCursor = 0;
   function playRandomTrick() {
     const kg = (window as any).__kgYarn;

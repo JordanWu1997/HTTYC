@@ -32,10 +32,13 @@ export {
 } from '../../packages/objects/index';
 
 export {
+  BEHAVIOR_WARDROBE,
+  BEHAVIOR_GROUPS,
   mountCareDockPanel,
   mountTrickBarPanel,
   mountConfigPanel,
   mountPlaygroundArena,
+  type BehaviorWardrobeEntry,
   type CareDockController,
   type TrickBarController,
   type ConfigPanelController,

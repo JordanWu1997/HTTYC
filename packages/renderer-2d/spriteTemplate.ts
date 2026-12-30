@@ -31,8 +31,28 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
         class="cat-sprite httyc-svg-fill"
         aria-hidden="true"
       >
-        <!-- Lightweight Ground Shadow (auto-hides when airborne, clinging, climbing, or peeking!) -->
-        <ellipse class="cat-ground-shadow" cx="48" cy="73.5" rx="22" ry="3.2" fill="rgba(0,0,0,0.22)" />
+        <!-- 2.5D Radial Contact Shadow & Sunbeam Light Cone -->
+        <defs>
+          <radialGradient id="httycShadowGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="rgba(26,22,18,0.34)" />
+            <stop offset="68%" stop-color="rgba(26,22,18,0.16)" />
+            <stop offset="100%" stop-color="rgba(26,22,18,0)" />
+          </radialGradient>
+          <linearGradient id="httycSunbeamGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="rgba(255,214,102,0.36)" />
+            <stop offset="100%" stop-color="rgba(255,214,102,0)" />
+          </linearGradient>
+        </defs>
+        <!-- Warm 2.5D Diagonal Sunbeam Cone (sunbeam_nap) -->
+        <polygon class="cat-sunbeam-overlay" points="10,0 52,0 82,76 24,76" fill="url(#httycSunbeamGrad)" />
+        <!-- 2.5D Speed / Motion Streaks (zoomie, crab_walk, greebles, startle, stair_step) -->
+        <g class="cat-motion-lines" stroke="#c7775e" stroke-width="1.5" stroke-linecap="round" opacity="0.72">
+          <line x1="4" y1="34" x2="17" y2="34" />
+          <line x1="2" y1="45" x2="19" y2="45" />
+          <line x1="7" y1="56" x2="18" y2="56" />
+        </g>
+        <!-- Lightweight 2.5D Contact Ground Shadow (scales & softens with physical height and pose!) -->
+        <ellipse class="cat-ground-shadow" cx="48" cy="73.5" rx="25" ry="4.4" fill="url(#httycShadowGrad)" />
 
         <!-- PERSPECTIVE 1: FRONT VIEW (sitting w/ 4 kitty paws aligned cleanly to y=72!) -->
         <g class="cat-view-front" transform="translate(8, 0)">
@@ -58,10 +78,23 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
             <ellipse class="httyc-coat-dark" cx="51" cy="61" rx="7.2" ry="9.5" fill="#131212" stroke="#3b3732" stroke-width="1.1" />
             <ellipse class="httyc-coat-light" cx="25" cy="61" rx="7.2" ry="9.5" fill="#262422" stroke="#cfc5b7" stroke-width="1.1" />
             <ellipse class="httyc-coat-light" cx="51" cy="61" rx="7.2" ry="9.5" fill="#c9673b" stroke="#cfc5b7" stroke-width="1.1" />
-            <ellipse class="httyc-coat-dark" cx="21" cy="69.5" rx="4.5" ry="2.7" fill="#171616" stroke="#3b3732" stroke-width="1" />
-            <ellipse class="httyc-coat-dark" cx="55" cy="69.5" rx="4.5" ry="2.7" fill="#171616" stroke="#3b3732" stroke-width="1" />
-            <ellipse class="httyc-coat-light" cx="21" cy="69.5" rx="4.5" ry="2.7" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1" />
-            <ellipse class="httyc-coat-light" cx="55" cy="69.5" rx="4.5" ry="2.7" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1" />
+            <g class="cat-hind-paws">
+              <g class="cat-hind-paw-l">
+                <ellipse class="httyc-coat-dark" cx="21" cy="69.5" rx="4.5" ry="2.7" fill="#171616" stroke="#3b3732" stroke-width="1" />
+                <ellipse class="httyc-coat-light" cx="21" cy="69.5" rx="4.5" ry="2.7" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1" />
+              </g>
+              <g class="cat-hind-paw-r">
+                <ellipse class="httyc-coat-dark" cx="55" cy="69.5" rx="4.5" ry="2.7" fill="#171616" stroke="#3b3732" stroke-width="1" />
+                <ellipse class="httyc-coat-light" cx="55" cy="69.5" rx="4.5" ry="2.7" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1" />
+              </g>
+            </g>
+
+            <!-- Raised Right Hind Leg for Scratching Behind Ear (replaces cat-hind-paw-r so ALWAYS strictly 4 legs!) -->
+            <g class="cat-hind-scratch-paw">
+              <path class="httyc-coat-dark" d="M51 58 C59 53, 62 39, 56 30 Q54 27 51 29 Q49 32 52 37 C54 43, 52 50, 48 54 Z" fill="#171616" stroke="#3b3732" stroke-width="1.1" />
+              <path class="httyc-coat-light" d="M51 58 C59 53, 62 39, 56 30 Q54 27 51 29 Q49 32 52 37 C54 43, 52 50, 48 54 Z" fill="#c9673b" stroke="#cfc5b7" stroke-width="1.1" />
+              <circle cx="53.2" cy="30.5" r="1.5" fill="#e69cac" />
+            </g>
 
             <!-- Slender Seated Torso & Chest -->
             <ellipse class="httyc-coat-dark" cx="38" cy="55" rx="13.2" ry="14" fill="#171616" stroke="#3b3732" stroke-width="1.2" />
@@ -176,13 +209,18 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
               </g>
             </g>
 
-            <!-- Soft Tummy Patch + Hind Toe Beans (shown in Belly-Up Trap & Bunny Kicks!) -->
+            <!-- Flying Water Droplets (Wet Paw Flick / paw_shake!) -->
+            <g class="cat-water-drops">
+              <path d="M55 56 Q58 51 60 56 A2.2 2.2 0 1 1 55 56 Z" fill="#5aa9e6" />
+              <path d="M61 48 Q63.5 44 65 48 A1.7 1.7 0 1 1 61 48 Z" fill="#82c6f5" />
+              <circle cx="57" cy="45" r="1.4" fill="#a8d8fa" />
+            </g>
+
+            <!-- Soft Tummy Patch + Hind Toe Beans (shown in Belly-Up Trap & Bunny Kicks; strictly 4 legs total!) -->
             <g class="cat-belly-overlay">
               <ellipse cx="38" cy="56" rx="8.8" ry="9.5" fill="#e8dfd2" opacity="0.24" />
-              <circle cx="24" cy="64" r="2.2" fill="#f09bb0" />
-              <circle cx="52" cy="64" r="2.2" fill="#f09bb0" />
-              <circle cx="27" cy="49" r="2.1" fill="#f09bb0" />
-              <circle cx="49" cy="49" r="2.1" fill="#f09bb0" />
+              <circle cx="22" cy="66" r="2.2" fill="#f09bb0" />
+              <circle cx="54" cy="66" r="2.2" fill="#f09bb0" />
             </g>
 
             <!-- Head Group -->
@@ -251,18 +289,78 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
                 </g>
               </g>
 
-              <!-- Contemplative Thinking Thought Bubble (💭 •••) -->
+              <!-- Contemplative Thinking Thought Bubble (💭 •••, positioned cleanly inside viewBox!) -->
               <g class="cat-think-bubble">
-                <circle cx="57" cy="18" r="2" fill="var(--card)" stroke="var(--accent)" stroke-width="1.1" />
-                <circle cx="62" cy="12" r="2.6" fill="var(--card)" stroke="var(--accent)" stroke-width="1.1" />
-                <rect x="53" y="-7" width="26" height="14" rx="7" fill="var(--card)" stroke="var(--accent)" stroke-width="1.2" />
-                <circle class="think-dot-1" cx="61" cy="0" r="1.6" fill="var(--accent)" />
-                <circle class="think-dot-2" cx="66" cy="0" r="1.6" fill="var(--accent)" />
-                <circle class="think-dot-3" cx="71" cy="0" r="1.6" fill="var(--accent)" />
+                <circle cx="56" cy="21" r="1.8" fill="var(--card, #fffefa)" stroke="var(--accent, #a34e37)" stroke-width="1.1" />
+                <circle cx="60" cy="15.5" r="2.4" fill="var(--card, #fffefa)" stroke="var(--accent, #a34e37)" stroke-width="1.1" />
+                <rect x="52" y="1" width="26" height="12.5" rx="6.2" fill="var(--card, #fffefa)" stroke="var(--accent, #a34e37)" stroke-width="1.2" />
+                <circle class="think-dot-1" cx="60" cy="7.2" r="1.5" fill="var(--accent, #a34e37)" />
+                <circle class="think-dot-2" cx="65" cy="7.2" r="1.5" fill="var(--accent, #a34e37)" />
+                <circle class="think-dot-3" cx="70" cy="7.2" r="1.5" fill="var(--accent, #a34e37)" />
               </g>
+
+              <!-- Affectionate Floating Heart Overlay (Slow Blink / Headbonk!) -->
+              <g class="cat-heart-overlay">
+                <path d="M56 12 C56 9.5 59.2 8.8 60.5 11 C61.8 8.8 65 9.5 65 12 C65 15.2 60.5 18 60.5 18 C60.5 18 56 15.2 56 12 Z" fill="#f07290" />
+              </g>
+
+              <!-- Cozy Mini Book Overlay (Reading Buddy!) -->
+              <g class="cat-reading-overlay">
+                <path d="M52 10 Q57 8 60 11 Q63 8 68 10 L68 19 Q63 17 60 20 Q57 17 52 19 Z" fill="#fffaf0" stroke="#a34e37" stroke-width="1.2" stroke-linejoin="round" />
+                <line x1="60" y1="11" x2="60" y2="20" stroke="#a34e37" stroke-width="1" />
+              </g>
+
+              <!-- Floating Zzz Sleep Overlay (nap, croissant_nap, sunbeam_nap) -->
+              <g class="cat-zzz-overlay" font-family="ui-monospace, monospace" font-weight="700" fill="#a34e37">
+                <text class="zzz-1" x="54" y="21" font-size="7">z</text>
+                <text class="zzz-2" x="60" y="14" font-size="9">Z</text>
+                <text class="zzz-3" x="67" y="8" font-size="11">Z</text>
+              </g>
+
+              <!-- Radar Ear Sound-Wave Arcs (radar_ears) -->
+              <g class="cat-radar-waves" fill="none" stroke="#c7775e" stroke-width="1.2" stroke-linecap="round">
+                <path d="M14 14 Q11 19 14 24" />
+                <path d="M10 11 Q6 19 10 27" opacity="0.6" />
+                <path d="M61 14 Q64 19 61 24" />
+                <path d="M65 11 Q69 19 65 27" opacity="0.6" />
+              </g>
+
+              <!-- Sneeze Air Puff Cloud (sneeze) -->
+              <g class="cat-sneeze-puff" fill="none" stroke="#9aa0a6" stroke-width="1.3" stroke-linecap="round">
+                <path d="M47 41 Q53 38 56 42" />
+                <path d="M46 45 Q54 45 58 49" />
+                <circle cx="60" cy="43" r="1.4" fill="#b8bec4" stroke="none" />
+              </g>
+
+              <!-- Ekekek Bird-Chatter Ticks (ekekek) -->
+              <g class="cat-ekekek-waves" fill="none" stroke="#c7775e" stroke-width="1.2" stroke-linecap="round">
+                <line x1="48" y1="38" x2="53" y2="36" />
+                <line x1="49" y1="42" x2="55" y2="42" />
+                <line x1="48" y1="46" x2="53" y2="48" />
+              </g>
+
+              <!-- Orbiting Sparkle Stars (tail_chase, catnip_rush) -->
+              <g class="cat-dizzy-stars" fill="#f5b841">
+                <path d="M18 14 L19.4 10.5 L20.8 14 L24.2 15.4 L20.8 16.8 L19.4 20.2 L18 16.8 L14.5 15.4 Z" />
+                <path d="M58 10 L59 7.5 L60 10 L62.5 11 L60 12 L59 14.5 L58 12 L55.5 11 Z" />
+              </g>
+
+              <!-- Diagonal Glowing Claw-Scratch Arcs (scratch_post) -->
+              <g class="cat-scratch-marks" fill="none" stroke="#c7775e" stroke-width="1.6" stroke-linecap="round">
+                <path d="M11 44 Q15 52 17 62" />
+                <path d="M16 42 Q20 51 22 62" />
+                <path d="M21 44 Q24 52 26 61" />
+              </g>
+
+              <!-- Subtle 2.5D Volumetric Fur Rim Highlight on Crown -->
+              <path d="M27 23 Q37.5 18.5 48 23" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity="0.22" />
 
               <path d="M36 36.6 L39 36.6 L37.5 38.4 Z" fill="#e39aa8" />
               <path class="cat-mouth-normal httyc-stroke-mouth" d="M34.2 39.2 Q36 41 37.5 38.6 Q39 41 40.8 39.2" fill="none" stroke="#5a554f" stroke-width="1.1" stroke-linecap="round" />
+              <!-- Cute Rapid Chattering Mouth (Ekekek — no angry fangs!) -->
+              <g class="cat-mouth-chatter">
+                <ellipse cx="37.5" cy="40.3" rx="2.6" ry="1.9" fill="#c95b73" stroke="#5a554f" stroke-width="0.7" />
+              </g>
               <!-- Cute Pink Cat Tongue (Blep / Grooming Lick / Drinking!) -->
               <g class="cat-tongue-blep">
                 <path d="M35.5 39.6 Q37.5 45.2 39.5 39.6 Z" fill="#f38ba8" stroke="#c85f7c" stroke-width="0.7" />
@@ -286,6 +384,13 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
                 <line x1="49.5" y1="36.2" x2="58" y2="34.8" />
                 <line x1="49.5" y1="38.2" x2="57.5" y2="39.2" />
               </g>
+              <!-- Subtle 2.5D Volumetric Crown Highlight (Side View) -->
+              <path d="M59 23 Q68.5 19.5 77 24" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.22" />
+            </g>
+            <!-- Mini Interactive Yarn Ball beside front paw during yarn_play -->
+            <g class="cat-yarn-inline">
+              <circle cx="72" cy="67" r="6.5" fill="#d97757" stroke="#8b3f27" stroke-width="1.1" />
+              <path d="M67 65 Q72 62 77 65 M67 69 Q72 66 77 69" fill="none" stroke="#f5cbbd" stroke-width="1" stroke-linecap="round" />
             </g>
           </g>
         </g>
@@ -303,6 +408,12 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
           </g>
 
           <g class="cat-body-bob">
+            <!-- Spiky Side-View Back Fur Halo (Startle / Crab Walk / Greebles / Arch!) -->
+            <g class="cat-side-puff-aura">
+              <path class="httyc-coat-dark" d="M23 45 L18 39 L26 39 L25 32 L33 36 L38 29 L43 35 L49 29 L53 36 L60 33 L60 40 L23 49 Z" fill="#171616" stroke="#4b4640" stroke-width="1.1" />
+              <path class="httyc-coat-light" d="M23 45 L18 39 L26 39 L25 32 L33 36 L38 29 L43 35 L49 29 L53 36 L60 33 L60 40 L23 49 Z" fill="#fffaf0" stroke="#c9673b" stroke-width="1.2" />
+            </g>
+
             <!-- FAR HIND PAW (anchored deeply inside belly, grounded at y=72!) -->
             <g class="cat-leg-bl">
               <rect class="httyc-coat-dark" x="32" y="50" width="7" height="22" rx="3.5" fill="#100f0f" stroke="#3b3732" stroke-width="1" />
@@ -379,6 +490,13 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
                 <line x1="79" y1="36.8" x2="89.5" y2="35.5" />
                 <line x1="78.5" y1="38.8" x2="89" y2="40" />
               </g>
+              <!-- Subtle 2.5D Volumetric Crown Highlight (Side View) -->
+              <path d="M59 23 Q68.5 19.5 77 24" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.22" />
+            </g>
+            <!-- Mini Interactive Yarn Ball beside front paw during yarn_play -->
+            <g class="cat-yarn-inline">
+              <circle cx="72" cy="67" r="6.5" fill="#d97757" stroke="#8b3f27" stroke-width="1.1" />
+              <path d="M67 65 Q72 62 77 65 M67 69 Q72 66 77 69" fill="none" stroke="#f5cbbd" stroke-width="1" stroke-linecap="round" />
             </g>
           </g>
         </g>
@@ -472,6 +590,13 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
                 <line x1="76.5" y1="36.5" x2="84.5" y2="35.5" />
                 <line x1="76" y1="38.5" x2="84" y2="39.8" />
               </g>
+              <!-- Subtle 2.5D Volumetric Crown Highlight (Side View) -->
+              <path d="M59 23 Q68.5 19.5 77 24" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.22" />
+            </g>
+            <!-- Mini Interactive Yarn Ball beside front paw during yarn_play -->
+            <g class="cat-yarn-inline">
+              <circle cx="72" cy="67" r="6.5" fill="#d97757" stroke="#8b3f27" stroke-width="1.1" />
+              <path d="M67 65 Q72 62 77 65 M67 69 Q72 66 77 69" fill="none" stroke="#f5cbbd" stroke-width="1" stroke-linecap="round" />
             </g>
           </g>
         </g>
@@ -528,6 +653,13 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
                 <path d="M40 58 C46 64, 49 72, 43 76 C39 78, 36 74, 39 71 C41 68, 39 64, 38 60" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1.2" stroke-linecap="round" />
                 <circle cx="43" cy="74" r="3" fill="#c9673b" />
               </g>
+              <!-- Subtle 2.5D Volumetric Crown Highlight (Side View) -->
+              <path d="M59 23 Q68.5 19.5 77 24" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.22" />
+            </g>
+            <!-- Mini Interactive Yarn Ball beside front paw during yarn_play -->
+            <g class="cat-yarn-inline">
+              <circle cx="72" cy="67" r="6.5" fill="#d97757" stroke="#8b3f27" stroke-width="1.1" />
+              <path d="M67 65 Q72 62 77 65 M67 69 Q72 66 77 69" fill="none" stroke="#f5cbbd" stroke-width="1" stroke-linecap="round" />
             </g>
           </g>
         </g>
