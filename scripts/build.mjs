@@ -151,6 +151,8 @@ export declare class ActionRegistry {
   list(category?: string): CatAction[];
   categories(): string[];
   get(id: string): CatAction | undefined;
+  isBuiltIn(id: string): boolean;
+  getStorageError(): string | null;
   update(id: string, patch: CatActionPatch): CatAction | null;
   reset(id?: string): void;
   clone(sourceId: string, overrides?: CatActionPatch): CatAction | null;

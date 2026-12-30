@@ -238,7 +238,8 @@ export function mountStickerInspector(
         enabled: Boolean(enabledIn?.checked),
         sound: soundPatch,
       });
-      setStatus(`Saved "${act.title}"!`, false);
+      const storageErr = opts.registry.getStorageError();
+      setStatus(storageErr || `Saved "${act.title}"!`, Boolean(storageErr));
       if (playAfter) opts.onPlay(act.id);
     };
 
@@ -283,7 +284,11 @@ export function mountStickerInspector(
           soundUrlIn.dataset.hasDataUrl = '1';
         }
         if (soundOnIn) soundOnIn.checked = true;
-        setStatus(`Uploaded "${file.name}" (${Math.round(file.size / 1024)} KB) — tap 🔊 Sound to test!`, false);
+        const storageErr = opts.registry.getStorageError();
+        setStatus(
+          storageErr || `Uploaded "${file.name}" (${Math.round(file.size / 1024)} KB) — tap 🔊 Sound to test!`,
+          Boolean(storageErr)
+        );
       };
       reader.onerror = () => setStatus('Failed to read audio file.', true);
       reader.readAsDataURL(file);

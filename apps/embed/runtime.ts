@@ -447,12 +447,12 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     defaultSoundUrl: soundTactile.getDefaultMeowUrl(),
   });
   actionRegistry.onChange(() => {
-    // Guard deletion of an active or test-locked custom sticker cleanly
-    if (activeActionId.startsWith('custom_') && !actionRegistry.get(activeActionId)) {
+    // Guard deletion of ANY custom sticker (even imported non-custom_-prefixed IDs!)
+    if (activeActionId && activeActionId !== 'idle' && !actionRegistry.isBuiltIn(activeActionId) && !actionRegistry.get(activeActionId)) {
       activeActionId = 'idle';
       if (behavior !== 'idle') startBehavior('idle', true);
     }
-    if (testBehavior.startsWith('custom_') && !actionRegistry.get(testBehavior)) {
+    if (testBehavior && !actionRegistry.isBuiltIn(testBehavior) && !actionRegistry.get(testBehavior)) {
       testBehavior = 'blep';
     }
     notifyUi();
@@ -1517,6 +1517,17 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     body.y = catY;
   }
 
+  function applyActionOverrides(actionObj: CatAction | undefined, fromAuto: boolean) {
+    if (!actionObj) return;
+    if (actionObj.isCustomized() || actionObj.custom) {
+      stateTimer = actionObj.durationSec;
+      showEmote(actionObj.pickEmote(), Math.max(1600, Math.min(3600, Math.round(actionObj.durationSec * 750))));
+    }
+    if (!fromAuto && actionObj.sound.enabled) {
+      playActionSound(actionObj, false);
+    }
+  }
+
   function startBehavior(nextRaw: CatBehavior | string, fromAuto = false) {
     if (!launcher) return;
     const actionObj = actionRegistry.get(String(nextRaw));
@@ -1600,13 +1611,15 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           setHiddenBehindSurface(nearby, peekSide);
           stateTimer = 4.2;
           showEmote('*peeking behind… 👀*', 1800);
+          applyActionOverrides(actionObj, fromAuto);
           applyCatClasses();
           return;
         }
-        startBehavior('loaf');
+        startBehavior('loaf', true);
         return;
       }
-      prepareValidatedJump(route[0].plan, 'peek_hide', Math.random() < 0.5 ? '*hops to hide… 👀*' : '*shy peek!*');
+      prepareValidatedJump(route[0].plan, 'peek_hide', actionObj?.isCustomized() ? actionObj.pickEmote() : (Math.random() < 0.5 ? '*hops to hide… 👀*' : '*shy peek!*'));
+      if (!fromAuto && actionObj?.sound.enabled) playActionSound(actionObj, false);
       return;
     } else if (next === 'predator_stare') {
       stareTargetKind = laserActive ? 'laser' : 'mouse';
@@ -1767,7 +1780,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         return;
       }
       stairQueue = route.slice(1).map((r) => r.surface);
-      prepareValidatedJump(route[0].plan, 'stair_step', goingDown ? '*step down~*' : '*stairway! ♪*');
+      prepareValidatedJump(route[0].plan, 'stair_step', actionObj?.isCustomized() ? actionObj.pickEmote() : (goingDown ? '*step down~*' : '*stairway! ♪*'));
+      if (!fromAuto && actionObj?.sound.enabled) playActionSound(actionObj, false);
       return;
     } else if (next === 'walk') {
       moveSpeed = 72 + Math.random() * 26;
@@ -1883,7 +1897,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       stateTimer = 2.6 + Math.random() * 0.9;
       vx = 0;
       body.vx = 0;
-      soundTactile.playChirp();
       showEmote(Math.random() < 0.5 ? '🌀 *chases own tail!*' : '*almost got it! 🌀*', 2000);
     } else if (next === 'blep') {
       stateTimer = 3.6 + Math.random() * 1.4;
@@ -1899,13 +1912,11 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       stateTimer = 3.2 + Math.random() * 1.0;
       vx = 0;
       body.vx = 0;
-      soundTactile.playChirp();
       showEmote(Math.random() < 0.5 ? '🐾 *pink toe beans!*' : '*behold the beans~* 🐾', 2300);
     } else if (next === 'screen_tap') {
       stateTimer = 3.0 + Math.random() * 0.9;
       vx = 0;
       body.vx = 0;
-      soundTactile.playChirp();
       showEmote(Math.random() < 0.5 ? '🪟 *tap tap glass!*' : '*let me out~* 🐾', 2200);
     } else if (next === 'airplane_ears') {
       stateTimer = 3.0 + Math.random() * 1.0;
@@ -1928,7 +1939,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       stateTimer = 2.8;
       vx = 0; body.vx = 0;
       aimHeadAt(mouseX > 0 ? mouseX : window.innerWidth * 0.5, Math.max(70, catY - 120), true);
-      soundTactile.playChirp();
       showEmote(Math.random() < 0.5 ? '🗣️ *ekekekek!*' : '*chatter chatter!*', 2200);
     } else if (next === 'head_shake') {
       stateTimer = 1.4;
@@ -1937,7 +1947,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     } else if (next === 'chin_rub') {
       stateTimer = 2.8;
       vx = 0; body.vx = 0;
-      soundTactile.playPurr();
       showEmote('🥰 *marks card as mine ♥*', 2200);
     } else if (next === 'sneeze') {
       stateTimer = 1.6;
@@ -1946,7 +1955,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       vx = (launcher.classList.contains('cat-facing-left') ? 1 : -1) * 75;
       vy = -210;
       syncBodyFromLegacy();
-      soundTactile.playChirp();
       showEmote('🤧 *ACHOO!!*', 1600);
     } else if (next === 'spready_toes') {
       stateTimer = 3.0;
@@ -1959,7 +1967,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     } else if (next === 'bunny_kick') {
       stateTimer = 2.5;
       vx = 0; body.vx = 0;
-      soundTactile.playChirp();
       showEmote('🐇 *kick kick kick!*', 2000);
     } else if (next === 'slow_poke') {
       stateTimer = 2.9;
@@ -1975,7 +1982,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     } else if (next === 'air_biscuits') {
       stateTimer = 3.2;
       vx = 0; body.vx = 0;
-      soundTactile.playPurr();
       showEmote('🥐 *making air biscuits ♥*', 2300);
     } else if (next === 'ear_wash') {
       stateTimer = 3.1;
@@ -2034,7 +2040,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       moveSpeed = 240;
       stateTimer = 2.4;
       pickFloorWaypoint(200);
-      soundTactile.playChirp();
       showEmote('👻 *GREEBLES?! INVISIBLE BUG!*', 2000);
     } else if (next === 'crab_walk') {
       moveSpeed = 175;
@@ -2054,12 +2059,10 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     } else if (next === 'slow_blink') {
       stateTimer = 3.4;
       vx = 0; body.vx = 0;
-      soundTactile.playPurr();
       showEmote('💕 *slow blink… I love you~*', 2400);
     } else if (next === 'headbonk') {
       stateTimer = 2.8;
       vx = 0; body.vx = 0;
-      soundTactile.playPurr();
       showEmote('🥰 *boop! affectionate headbonk ♥*', 2200);
     } else if (next === 'hind_scratch') {
       stateTimer = 2.6;
@@ -2076,7 +2079,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     } else if (next === 'side_flop') {
       stateTimer = 4.2;
       vx = 0; body.vx = 0;
-      soundTactile.playPurr();
       showEmote('🫠 *big comfy trust flop~*', 2400);
     } else if (next === 'chase_feather') {
       if (!propsSim.feather.active) {
@@ -2089,7 +2091,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     } else if (next === 'catnip_rush') {
       stateTimer = 5.5;
       kittyBrain.needs.playfulness = 95;
-      soundTactile.playPurr();
       showEmote('🌿 *CATNIP BLISS!! 😛🌀*', 2600);
     } else if (next === 'scratch_post') {
       stateTimer = 2.8 + Math.random() * 0.8;
@@ -2117,7 +2118,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         const destX = Math.max(spot.surface.left, Math.min(spot.surface.right, spot.x - catW * 0.5));
         const plan = kittyPhysics.solveJumpTrajectory(body, destX, spot.surface.standY, spot.surface, 34);
         if (plan) {
-          prepareValidatedJump(plan, 'sunbeam_nap', spot.mode === 'sunbeam' ? '☀️ *hops into sunbeam~*' : '✨ *hops to starry perch~*');
+          prepareValidatedJump(plan, 'sunbeam_nap', actionObj?.isCustomized() ? actionObj.pickEmote() : (spot.mode === 'sunbeam' ? '☀️ *hops into sunbeam~*' : '✨ *hops to starry perch~*'));
+          if (!fromAuto && actionObj?.sound.enabled) playActionSound(actionObj, false);
           return;
         }
       }
@@ -2135,7 +2137,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       vy = -440;
       syncBodyFromLegacy();
       stateTimer = 1.1;
-      soundTactile.playChirp();
       showEmote(Math.random() < 0.5 ? '😳 *BOING?!*' : '?! *startled!*', 1300);
     } else if (next === 'chase_yarn_toy') {
       if (!yarnObj.active) {
@@ -2179,15 +2180,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         showEmote(idleEmotes[Math.floor(Math.random() * idleEmotes.length)], 1800);
       }
     }
-    if (actionObj) {
-      if (actionObj.isCustomized() || actionObj.custom) {
-        stateTimer = actionObj.durationSec;
-        showEmote(actionObj.pickEmote(), Math.max(1600, Math.min(3600, Math.round(actionObj.durationSec * 750))));
-      }
-      if (!fromAuto && actionObj.sound.enabled) {
-        playActionSound(actionObj, false);
-      }
-    }
+    applyActionOverrides(actionObj, fromAuto);
     applyCatClasses();
   }
 
@@ -2219,8 +2212,9 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       return;
     }
 
-    // After eating/drinking twice, visit the Litter Box!
-    if (care.ateCount >= 2 && care.litter > 18 && (careMode === 'instant' || litterBoxObj.isActive())) {
+    // After eating/drinking twice, visit the Litter Box (if enabled in ActionRegistry)!
+    const litterEnabled = actionRegistry.get('use_litter')?.enabled !== false;
+    if (litterEnabled && care.ateCount >= 2 && care.litter > 18 && (careMode === 'instant' || litterBoxObj.isActive())) {
       care.ateCount = 0;
       if (careMode === 'objects') {
         careTargetGoal = 'use_litter';
@@ -2255,14 +2249,34 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       recentDomChange: envScanner.hasRecentDomChange(),
     });
 
+    const allActionIds = actionRegistry.list().map((a) => a.id);
+    // Honor ActionRegistry autoWeight during normal roaming: 35% weighted sticker draw (boosts high-weight & custom stickers!)
+    const hasCustomWeight = actionRegistry.list().some((a) => a.enabled && (a.custom || a.autoWeight > 1.05));
+    if (hasCustomWeight && Math.random() < 0.35) {
+      const weightedPick = actionRegistry.pickWeightedAutoAction(allActionIds);
+      if (weightedPick) {
+        startBehavior(weightedPick, true);
+        return;
+      }
+    }
+
     if (intent === 'hop_platform') {
-      startBehavior('jump_ledge', true);
+      const stairAct = actionRegistry.get('stair_step');
+      if (stairAct && (!stairAct.enabled || stairAct.autoWeight <= 0)) {
+        const fallbackId = actionRegistry.pickWeightedAutoAction(allActionIds);
+        startBehavior((fallbackId || 'idle') as CatBehavior, true);
+      } else {
+        startBehavior('jump_ledge', true);
+      }
     } else {
       const candidateObj = actionRegistry.get(intent);
-      if (candidateObj && (!candidateObj.enabled || candidateObj.autoWeight <= 0)) {
-        const fallbackId = actionRegistry.pickWeightedAutoAction(
-          actionRegistry.list().map((a) => a.id)
-        );
+      const rejectByWeight =
+        candidateObj &&
+        (!candidateObj.enabled ||
+          candidateObj.autoWeight <= 0 ||
+          (candidateObj.autoWeight < 1.0 && Math.random() > candidateObj.autoWeight));
+      if (rejectByWeight) {
+        const fallbackId = actionRegistry.pickWeightedAutoAction(allActionIds);
         startBehavior((fallbackId || 'idle') as CatBehavior, true);
       } else {
         startBehavior(intent as CatBehavior, true);
@@ -3813,7 +3827,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       return respond('🔴 *LOCKED ON!* I will catch that elusive red dot!', 'predator_stare', 'chirp');
     }
 
-    // OOP ActionRegistry match first (prioritizes cloned custom stickers & user-tuned keywords!)
+    // OOP ActionRegistry is the single source of truth for all 58 built-in + cloned custom sticker triggers!
     const matchedAction = actionRegistry.matchTalkback(clean);
     if (matchedAction) {
       startBehavior(matchedAction.id);
@@ -3826,49 +3840,14 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       return reply;
     }
 
-    // Rich 58-behavior talkback rules (fallback for phrasing variants)
-    const talkRules: Array<[RegExp, CatBehavior, string, string?]> = [
-      [/\b(slow\s*blink|i\s*love\s*you|love\s*you|kiss)\b|愛你|眨眼/, 'slow_blink', '💕 *slow blink…* That means I love you in cat~', 'purr'],
-      [/\b(headbonk|bonk|boop|bunt|forehead)\b|磨蹭|蹭頭/, 'headbonk', '🥰 *boop!* Gentle headbonk right onto your hand ♥', 'purr'],
-      [/\b(hind\s*scratch|itch|itchy|ear\s*scratch)\b|抓癢|抓耳朵/, 'hind_scratch', '🦵 *thump thump thump~* Ahh, right behind the ear!', 'chirp'],
-      [/\b(paw\s*shake|wet\s*paw|flick|ew)\b|甩手|濕腳/, 'paw_shake', '💦 *flick flick!* Ew, was that a drop of water?!', 'chirp'],
-      [/\b(butt\s*wiggle|wiggle|calibrat)\b|扭屁股/, 'butt_wiggle', '🎯 *wiggle wiggle…* Calibrating precision pounce!', 'chirp'],
-      [/\b(side\s*flop|flop|trust\s*flop|collapse)\b|側躺|倒下/, 'side_flop', '🫠 *PLOP!* Maximum trust flop right beside you~', 'purr'],
-      [/\b(blep|tongue)\b|吐舌|舌頭/, 'blep', '😛 *blep…* Oops, forgot to put my tongue back in~', 'chirp'],
-      [/\b(bean|beans|toe\s*beans)\b|肉球|腳掌/, 'show_beans', '🐾 *behold the pink toe beans!* Only 1 poke allowed~', 'chirp'],
-      [/\b(spready|stretch\s*toes)\b/, 'spready_toes', '🖐️ *spready toes!!* Maximum bean ventilation!', 'chirp'],
-      [/\b(belly|tummy|rub)\b|翻肚|肚子/, 'belly_trap', '🪤 *shows fluffy belly…* Definitely not a trap. Probably.', 'purr'],
-      [/\b(bunny\s*kick|kick)\b|兔踢/, 'bunny_kick', '🐇 *kick kick kick!* Take that, imaginary prey!', 'chirp'],
-      [/\b(zoomie|zoom|sprint|run|fast)\b|暴衝|跑酷/, 'zoomie', '⚡ *NYOOM!!* 3AM zoomie protocol engaged!', 'chirp'],
-      [/\b(tail|spin|chase\s*tail)\b|追尾巴/, 'tail_chase', '🌀 *spins in circles!* Why does my tail keep escaping?!', 'chirp'],
-      [/\b(yawn|sleepy|tired)\b|打哈欠|想睡/, 'yawn', '🥱 *biiiiig fang yawn~* Nap o’clock soon?', 'meow'],
-      [/\b(sneeze|achoo)\b|噴嚏/, 'sneeze', '🤧 *ACHOO!!* Bless me~', 'chirp'],
-      [/\b(ekekek|chatter|bird)\b|叫聲/, 'ekekek', '🗣️ *ek-ek-ek-ek!* Did you see that bird outside?!', 'chirp'],
-      [/\b(chin\s*rub|mark)\b|蹭下巴/, 'chin_rub', '🥰 *rubs chin on page* Officially mine now ♥', 'purr'],
+    // Non-action conversational greetings & affection
+    const greetingRules: Array<[RegExp, CatBehavior, string, string?]> = [
       [/\b(knock|cup|mug|coffee)\b|推倒|杯子/, 'knock_off', '☕ *stares you dead in the eye…* *tap!* Gravity still works.', 'chirp'],
-      [/\b(air\s*biscuit|biscuit|knead)\b|踩奶|踏踏/, 'knead', '🥐 *knead knead~* Baking fresh biscuits just for you ♥', 'purr'],
-      [/\b(ear\s*wash|groom|clean|lick)\b|理毛|洗臉/, 'ear_wash', '🧼 *lick lick~* Keeping my fur observatory-clean!', 'purr'],
-      [/\b(eat|food|feed|hungry|snack|treat|fish)\b|吃飯|餓|零食/, 'eat', '🐟 *nom nom crunch!* Delicious kibble +⚡!', 'meow'],
-      [/\b(drink|water|milk|thirsty)\b|喝水|牛奶/, 'drink', '🥛 *lap lap lap~* Refreshing!', 'chirp'],
-      [/\b(litter|poop|scoop)\b|貓砂/, 'use_litter', '🪣 *dig dig~* Neat and tidy!', 'chirp'],
-      [/\b(nap|sleep|croissant|bed|zzz)\b|睡覺|午睡/, 'croissant_nap', '🥐 *curls into a warm croissant~ zZz*', 'purr'],
-      [/\b(stretch)\b|伸懶腰/, 'stretch', '🧘 *biiiig stretch!* Ooooh, that felt good~', 'purr'],
-      [/\b(hiss|angry|mad|spicy)\b|哈氣|生氣/, 'hiss', '😾 *HSSS!!* Spicy kitty mode activated!', 'hiss'],
-      [/\b(puff|poof|scare|boo|cucumber|startle)\b|嚇|炸毛/, 'startle', '😳 *BOING?!* Don’t sneak up on me like that!', 'chirp'],
-      [/\b(crab)\b|螃蟹/, 'crab_walk', '🦀 *arched sideways crab hop!* Fear me!!', 'chirp'],
-      [/\b(greeble|ghost|bug)\b|看不見/, 'greebles', '👻 *stares at empty wall!* GREEBLES DETECTED!', 'chirp'],
-      [/\b(loaf|bread)\b|吐司|母雞蹲/, 'loaf', '🍞 *tucks all four paws neatly.* 10/10 artisan loaf.', 'purr'],
-      [/\b(lucky|fortune|money)\b|招財/, 'lucky', '💰 *beckons with lucky paw~* Good fortune incoming!', 'meow'],
-      [/\b(think|ponder|hmm)\b|思考/, 'thinking', '💭 *hmm…* Deep feline contemplation in progress…', 'purr'],
-      [/\b(airplane)\b|飛機耳/, 'airplane_ears', '✈️ *flattens ears sideways.* Ready for takeoff!', 'chirp'],
-      [/\b(radar|listen|hear)\b|雷達耳/, 'radar_ears', '📡 *swivels ears 180°.* Did someone open a treat bag?', 'chirp'],
-      [/\b(liquid|melt)\b|液體/, 'liquid_cat', '💧 *melts smoothly into a puddle.* Cats are non-Newtonian fluids.', 'purr'],
-      [/\b(scratch)\b|抓/, 'scratch_post', '🐾 *scritch scratch!* Sharpening my claws on this card~', 'chirp'],
       [/\b(meow|speak|say\s*hi|hello|hey|hi)\b|喵|你好|哈囉/, 'slow_blink', `🐱 Meow~! Hi! I'm ${nm} (${coatState} coat, ${Math.round(energy)}% energy).`, 'meow'],
       [/\b(good\s*(cat|kitty|girl|boy)|cute|pet|pat|adorable)\b|乖|可愛|摸/, 'headbonk', `♥ *purrrrrr~* Thank you!! *leans into pets*`, 'purr'],
     ];
 
-    for (const [re, act, reply, cue] of talkRules) {
+    for (const [re, act, reply, cue] of greetingRules) {
       if (re.test(lower)) {
         return respond(reply, act, cue);
       }

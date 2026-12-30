@@ -73,6 +73,14 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function sanitizeSoundUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const s = raw.trim();
+  if (!s) return undefined;
+  if (s.startsWith('data:') && s.length > MAX_CUSTOM_AUDIO_DATA_URL_BYTES) return undefined;
+  return s;
+}
+
 /**
  * First-class OOP CatAction object representing a single LINE-sticker-style cat motion.
  * Holds immutable defaults alongside user-tunable sound, text, keywords, duration, and auto-roam weight.
@@ -97,26 +105,26 @@ export class CatAction {
 
   constructor(config: CatActionConfig) {
     const normalized: CatActionConfig = {
-      id: String(config.id).trim(),
-      basePose: String(config.basePose || config.id).trim(),
-      title: String(config.title || config.id).trim(),
-      category: String(config.category || 'Custom').trim(),
-      caption: String(config.caption || '').trim(),
-      emotes: cleanStringList(config.emotes),
-      talkbackReply: String(config.talkbackReply || '').trim(),
-      keywords: cleanStringList(config.keywords),
+      id: String(config.id || '').trim().slice(0, 64),
+      basePose: String(config.basePose || config.id || '').trim().slice(0, 64),
+      title: String(config.title || config.id || '').trim().slice(0, 36),
+      category: String(config.category || 'Custom').trim().slice(0, 32),
+      caption: String(config.caption || '').trim().slice(0, 140),
+      emotes: cleanStringList(config.emotes).slice(0, 8),
+      talkbackReply: String(config.talkbackReply || '').trim().slice(0, 180),
+      keywords: cleanStringList(config.keywords).slice(0, 16),
       durationSec: clamp(Number(config.durationSec), 0.5, 30, 3.0),
       autoWeight: clamp(Number(config.autoWeight), 0, 5, 1.0),
       enabled: config.enabled !== false,
       sound: {
-        cue: config.sound?.cue || 'meow',
-        url: config.sound?.url ? String(config.sound.url).trim() : undefined,
+        cue: config.sound?.cue ? String(config.sound.cue).trim().slice(0, 32) : 'meow',
+        url: sanitizeSoundUrl(config.sound?.url),
         volume: clamp(Number(config.sound?.volume ?? 0.4), 0, 1, 0.4),
         playbackRate: clamp(Number(config.sound?.playbackRate ?? 1.0), 0.5, 2.0, 1.0),
         maxDurationMs: Math.round(clamp(Number(config.sound?.maxDurationMs ?? 1500), 150, 6000, 1500)),
         enabled: config.sound?.enabled !== false,
       },
-      previewUrl: config.previewUrl ? String(config.previewUrl).trim() : '',
+      previewUrl: config.previewUrl ? String(config.previewUrl).trim().slice(0, 512) : '',
       custom: Boolean(config.custom),
     };
     this.id = normalized.id;

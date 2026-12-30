@@ -33,6 +33,7 @@ export class ActionRegistry {
   private readonly listeners = new Set<() => void>();
   private readonly storageKey: string;
   private readonly stickerBaseUrl: string;
+  private lastStorageError: string | null = null;
   readonly defaultSoundUrl: string;
 
   constructor(opts: ActionRegistryOptions = {}) {
@@ -73,6 +74,14 @@ export class ActionRegistry {
     }
   }
 
+  isBuiltIn(id: string): boolean {
+    return this.builtInIds.has(id);
+  }
+
+  getStorageError(): string | null {
+    return this.lastStorageError;
+  }
+
   private saveToStorage(): void {
     if (!this.storageKey || typeof localStorage === 'undefined') return;
     try {
@@ -82,8 +91,10 @@ export class ActionRegistry {
         customActions: pack.customActions,
       };
       localStorage.setItem(this.storageKey, JSON.stringify(state));
-    } catch {
-      // Storage quota full or unavailable — keep in-memory state intact.
+      this.lastStorageError = null;
+    } catch (err: any) {
+      this.lastStorageError =
+        'Browser storage quota reached — changes are active now, but use Export Pack or Audio URLs to persist more clips.';
     }
   }
 
@@ -98,10 +109,10 @@ export class ActionRegistry {
       }
     }
 
-    if (state.overrides && typeof state.overrides === 'object') {
+    if (state.overrides && typeof state.overrides === 'object' && !Array.isArray(state.overrides)) {
       for (const [id, patch] of Object.entries(state.overrides)) {
         const target = this.map.get(id);
-        if (target && !target.custom && patch && typeof patch === 'object') {
+        if (target && !target.custom && patch && typeof patch === 'object' && !Array.isArray(patch)) {
           target.update(patch);
           count++;
         }
@@ -109,12 +120,14 @@ export class ActionRegistry {
     }
 
     if (Array.isArray(state.customActions)) {
-      for (const rawCfg of state.customActions) {
-        if (!rawCfg || typeof rawCfg !== 'object' || !rawCfg.id || !rawCfg.basePose) continue;
-        const base = this.map.get(rawCfg.basePose);
+      for (const rawCfg of state.customActions.slice(0, 64)) {
+        if (!rawCfg || typeof rawCfg !== 'object' || Array.isArray(rawCfg)) continue;
+        if (typeof rawCfg.id !== 'string' || typeof rawCfg.basePose !== 'string') continue;
+        const id = rawCfg.id.trim().slice(0, 64);
+        const basePose = rawCfg.basePose.trim();
+        if (!id || !basePose || this.builtInIds.has(id)) continue;
+        const base = this.map.get(basePose);
         if (!base) continue; // Only allow known valid poses so anatomy never breaks!
-        const id = String(rawCfg.id).trim();
-        if (this.builtInIds.has(id)) continue;
         const preview = rawCfg.previewUrl || base.previewUrl;
         const act = new CatAction({ ...rawCfg, id, basePose: base.basePose, previewUrl: preview, custom: true });
         this.map.set(act.id, act);
@@ -267,12 +280,21 @@ export class ActionRegistry {
 
   importPack(raw: string | ActionStickerPack): { ok: boolean; imported: number; error?: string } {
     try {
+      if (typeof raw === 'string' && raw.length > 2 * 1024 * 1024) {
+        return { ok: false, imported: 0, error: 'Sticker pack exceeds 2 MB limit.' };
+      }
       const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (!data || typeof data !== 'object') {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
         return { ok: false, imported: 0, error: 'Sticker pack must be a JSON object.' };
       }
-      if (data.schema && data.schema !== 'httyc-sticker-pack-v1') {
-        return { ok: false, imported: 0, error: `Unsupported sticker pack schema: ${String(data.schema)}` };
+      if (data.schema !== 'httyc-sticker-pack-v1') {
+        return { ok: false, imported: 0, error: `Unsupported or missing sticker pack schema: ${String(data.schema || 'none')}` };
+      }
+      if (data.overrides !== undefined && (typeof data.overrides !== 'object' || data.overrides === null || Array.isArray(data.overrides))) {
+        return { ok: false, imported: 0, error: 'Invalid overrides field (must be a plain object).' };
+      }
+      if (data.customActions !== undefined && !Array.isArray(data.customActions)) {
+        return { ok: false, imported: 0, error: 'Invalid customActions field (must be an array).' };
       }
       if (!data.overrides && !Array.isArray(data.customActions)) {
         return { ok: false, imported: 0, error: 'Pack contains neither overrides nor customActions.' };

@@ -351,11 +351,20 @@ export function mountPlaygroundArena(
   stkImportIn?.addEventListener('change', () => {
     const file = stkImportIn.files?.[0];
     if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      showPackMsg('Import failed: JSON sticker pack exceeds 2 MB limit.', true);
+      stkImportIn.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const res = actionRegistry.importPack(String(reader.result || ''));
       if (res.ok) {
-        showPackMsg(`Imported sticker pack (${res.imported} action entries applied)!`, false);
+        const storageErr = actionRegistry.getStorageError();
+        showPackMsg(
+          storageErr || `Imported sticker pack (${res.imported} action entries applied)!`,
+          Boolean(storageErr)
+        );
         renderStickerGrid(true);
         inspector.sync();
       } else {

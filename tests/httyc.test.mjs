@@ -287,3 +287,78 @@ test('validateAudioUpload rejects non-audio files and oversized clips cleanly', 
   assert.equal(validateAudioUpload({ name: 'huge.mp3', type: 'audio/mpeg', size: 600 * 1024 }).ok, false);
   assert.equal(validateAudioUpload({ name: 'purr.mp3', type: 'audio/mpeg', size: 95 * 1024 }).ok, true);
 });
+
+test('CatAction constructor enforces 512 KB data-URL cap and importPack validates schema/overrides/IDs', async () => {
+  const { ActionRegistry, CatAction, MAX_CUSTOM_AUDIO_DATA_URL_BYTES } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const hugeDataUrl = 'data:audio/mpeg;base64,' + 'A'.repeat(MAX_CUSTOM_AUDIO_DATA_URL_BYTES + 100);
+  const act = new CatAction({
+    id: 'custom_huge',
+    basePose: 'blep',
+    title: 'Huge',
+    category: 'Custom',
+    caption: '',
+    emotes: ['hi'],
+    talkbackReply: 'hi',
+    keywords: ['huge'],
+    durationSec: 3,
+    autoWeight: 1,
+    enabled: true,
+    sound: { url: hugeDataUrl, volume: 0.5, playbackRate: 1, maxDurationMs: 1000, enabled: true },
+    custom: true,
+  });
+  assert.equal(act.sound.url, undefined, 'Constructor must drop data URLs exceeding 512 KB');
+
+  const reg = new ActionRegistry({ storageKey: '' });
+  assert.equal(reg.importPack({ overrides: {} }).ok, false, 'Missing schema must be rejected');
+  assert.equal(reg.importPack({ schema: 'httyc-sticker-pack-v1', overrides: [] }).ok, false, 'Array overrides must be rejected');
+  assert.equal(reg.importPack({ schema: 'httyc-sticker-pack-v1', overrides: 'bad' }).ok, false, 'String overrides must be rejected');
+  const resWhitespace = reg.importPack({
+    schema: 'httyc-sticker-pack-v1',
+    overrides: {},
+    customActions: [{ id: '   ', basePose: 'blep', title: 'Bad' }],
+  });
+  assert.equal(reg.get(''), undefined, 'Whitespace-only ID must not be inserted');
+  assert.equal(resWhitespace.imported, 0);
+
+  // Non-custom_-prefixed imported IDs are tracked via isBuiltIn()
+  const okImport = reg.importPack({
+    schema: 'httyc-sticker-pack-v1',
+    overrides: {},
+    customActions: [{ id: 'mega_bonk', basePose: 'headbonk', title: 'Mega Bonk' }],
+  });
+  assert.equal(okImport.ok, true);
+  assert.equal(reg.isBuiltIn('blep'), true);
+  assert.equal(reg.isBuiltIn('mega_bonk'), false);
+  assert.equal(reg.removeCustom('mega_bonk'), true);
+});
+
+test('ActionRegistry exposes storageError when localStorage quota is exceeded', async () => {
+  const { ActionRegistry } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const prevStorage = globalThis.localStorage;
+  try {
+    globalThis.localStorage = {
+      getItem: () => null,
+      setItem: () => { throw new Error('QuotaExceededError'); },
+      removeItem: () => {},
+    };
+    const reg = new ActionRegistry({ storageKey: 'quota_test_key' });
+    reg.update('blep', { title: 'Test Quota' });
+    assert.ok(reg.getStorageError(), 'Expected non-null storageError on QuotaExceededError');
+  } finally {
+    globalThis.localStorage = prevStorage;
+  }
+});
+
+test('runtime startBehavior routes 14 action sounds through ActionRegistry and talkToCat avoids duplicate built-in talkRules', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'apps/embed/runtime.ts'), 'utf8');
+  const startBlock = src.slice(src.indexOf('function startBehavior('), src.indexOf('function chooseNextState('));
+  for (const act of ['slow_blink', 'headbonk', 'side_flop', 'tail_chase', 'show_beans', 'bunny_kick']) {
+    const idx = startBlock.indexOf(`next === '${act}'`);
+    assert.ok(idx > 0, `Expected branch for ${act}`);
+    const branchSlice = startBlock.slice(idx, idx + 320);
+    assert.ok(!branchSlice.includes('soundTactile.playChirp') && !branchSlice.includes('soundTactile.playPurr'), `${act} must not bypass ActionRegistry sound config`);
+  }
+  const talkBlock = src.slice(src.indexOf('function talkToCat('), src.indexOf('// Initial friendly greeting'));
+  assert.ok(!talkBlock.includes('const talkRules'), 'talkToCat must not keep duplicate built-in talkRules array');
+  assert.ok(!talkBlock.includes('(blep|tongue)'), 'talkToCat must not hardcode blep regex outside ActionRegistry');
+});
