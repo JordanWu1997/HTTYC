@@ -11,6 +11,7 @@ import { PerceptionSystem } from '../../packages/core/PerceptionSystem';
 import { BodyLanguageController, type NoirEventType } from '../../packages/core/BodyLanguage';
 import { LivingEnvironment } from '../../packages/core/LivingEnvironment';
 import { SoundAndTactile, type HttycSoundSpec } from '../../packages/core/SoundAndTactile';
+import { ActionRegistry, type ActionStickerPack, type CatAction } from '../../packages/actions/index';
 import { createDefaultObjectRegistry, ObjectRegistry } from '../../packages/objects/ObjectRegistry';
 import { invalidateViewportFloorCache, type HttycCareMode, type HttycCoat } from '../../packages/objects/types';
 import { mountCareDockPanel } from '../../packages/ui/CareDockPanel';
@@ -56,6 +57,8 @@ export interface HttycMountOptions {
   storagePrefix?: string;
   /** Base URL for audio files (defaults to '/sounds/httyc/'). */
   soundBaseUrl?: string;
+  /** Base URL for animated LINE-sticker preview GIFs (defaults to '/images/httyc/stickers/'). */
+  stickerBaseUrl?: string;
   /** Optional custom per-behavior or per-cue audio clips. */
   soundMap?: Record<string, string | HttycSoundSpec>;
   /** Initial coat color, independent of website light/dark theme ('calico' | 'obsidian'). */
@@ -72,6 +75,9 @@ export interface HttycHandle {
   readonly apiVersion: 1;
   readonly bodyLang: BodyLanguageController;
   readonly objects: ObjectRegistry;
+  readonly actions: ActionRegistry;
+  exportActionPack(packName?: string): ActionStickerPack;
+  importActionPack(raw: string | ActionStickerPack): { ok: boolean; imported: number; error?: string };
   getName(): string;
   setName(name: string): void;
   getCoat(): HttycCoat;
@@ -164,6 +170,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const CURSOR_TRACK_KEY = opts.storagePrefix ? `${opts.storagePrefix}_cursor_track_v1` : 'httyc_cursor_track_v1';
   const COAT_KEY = opts.storagePrefix ? `${opts.storagePrefix}_coat_v1` : 'httyc_coat_v1';
   const TEST_MODE_KEY = opts.storagePrefix ? `${opts.storagePrefix}_test_mode_v1` : 'httyc_test_mode_v1';
+  const ACTIONS_KEY = opts.storagePrefix ? `${opts.storagePrefix}_actions_v1` : 'httyc_actions_v1';
 
   let catNameState = 'Noir';
   try {
@@ -181,7 +188,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   try {
     if (localStorage.getItem(TEST_MODE_KEY) === '1') testMode = true;
   } catch {}
-  let testBehavior: CatBehavior = 'blep';
+  let testBehavior: string = 'blep';
+  let activeActionId: string = 'idle';
 
   // Kitty Talkback / Feedback Log (live emote feed + interactive text responses)
   const feedbackLog: HttycFeedbackEntry[] = [];
@@ -232,11 +240,14 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     testMode = Boolean(on);
     try { localStorage.setItem(TEST_MODE_KEY, testMode ? '1' : '0'); } catch {}
     if (testMode) {
-      if (behavior && behavior !== 'idle' && behavior !== 'walk' && behavior !== 'go_station') {
+      if (activeActionId && activeActionId !== 'idle' && activeActionId !== 'walk' && activeActionId !== 'go_station') {
+        testBehavior = activeActionId;
+      } else if (behavior && behavior !== 'idle' && behavior !== 'walk' && behavior !== 'go_station') {
         testBehavior = behavior;
       }
-      showEmote(`🧪 Test Loop: ${testBehavior}`, 2000);
-      pushFeedback('cat', `🧪 Test Loop ON — repeating "${testBehavior}" continuously (random motion paused).`, testBehavior);
+      const lbl = actionRegistry.get(testBehavior)?.title || testBehavior;
+      showEmote(`🧪 Test Loop: ${lbl}`, 2000);
+      pushFeedback('cat', `🧪 Test Loop ON — repeating "${lbl}" continuously (random motion paused).`, testBehavior);
       startBehavior(testBehavior, true);
     } else {
       showEmote('🎲 Auto behavior ON!', 1800);
@@ -428,6 +439,38 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     soundBaseUrl: opts.soundBaseUrl,
     soundMap: opts.soundMap,
   });
+
+  // OOP ActionRegistry: single source of truth for all 58 built-in actions + cloned custom stickers
+  const actionRegistry = new ActionRegistry({
+    storageKey: ACTIONS_KEY,
+    stickerBaseUrl: opts.stickerBaseUrl ?? '/images/httyc/stickers/',
+    defaultSoundUrl: soundTactile.getDefaultMeowUrl(),
+  });
+  actionRegistry.onChange(() => {
+    // Guard deletion of an active or test-locked custom sticker cleanly
+    if (activeActionId.startsWith('custom_') && !actionRegistry.get(activeActionId)) {
+      activeActionId = 'idle';
+      if (behavior !== 'idle') startBehavior('idle', true);
+    }
+    if (testBehavior.startsWith('custom_') && !actionRegistry.get(testBehavior)) {
+      testBehavior = 'blep';
+    }
+    notifyUi();
+  });
+
+  function playActionSound(act: CatAction, force = false): boolean {
+    if (!act.sound.enabled) return false;
+    return soundTactile.playSpec(
+      {
+        url: act.sound.url || soundTactile.getDefaultMeowUrl(),
+        volume: act.sound.volume,
+        playbackRate: act.sound.playbackRate,
+        maxDurationMs: act.sound.maxDurationMs,
+      },
+      force,
+      act.sound.cue || act.basePose
+    );
+  }
   let lastAttentionTickTs = 0;
   let lastUserActivityTs = performance.now();
   let userIdleNotified = false;
@@ -1474,10 +1517,13 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     body.y = catY;
   }
 
-  function startBehavior(next: CatBehavior, fromAuto = false) {
+  function startBehavior(nextRaw: CatBehavior | string, fromAuto = false) {
     if (!launcher) return;
+    const actionObj = actionRegistry.get(String(nextRaw));
+    const next = (actionObj?.basePose || nextRaw) as CatBehavior;
+    activeActionId = actionObj ? actionObj.id : next;
     if (!fromAuto && next !== 'idle' && next !== 'jump_prepare' && next !== 'go_station') {
-      testBehavior = next;
+      testBehavior = activeActionId;
     }
     launcher.classList.remove('cat-head-tilt', 'cat-curious', 'cat-flip');
     setCatTilt(0);
@@ -2133,6 +2179,15 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         showEmote(idleEmotes[Math.floor(Math.random() * idleEmotes.length)], 1800);
       }
     }
+    if (actionObj) {
+      if (actionObj.isCustomized() || actionObj.custom) {
+        stateTimer = actionObj.durationSec;
+        showEmote(actionObj.pickEmote(), Math.max(1600, Math.min(3600, Math.round(actionObj.durationSec * 750))));
+      }
+      if (!fromAuto && actionObj.sound.enabled) {
+        playActionSound(actionObj, false);
+      }
+    }
     applyCatClasses();
   }
 
@@ -2201,9 +2256,17 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     });
 
     if (intent === 'hop_platform') {
-      startBehavior('jump_ledge');
+      startBehavior('jump_ledge', true);
     } else {
-      startBehavior(intent as CatBehavior);
+      const candidateObj = actionRegistry.get(intent);
+      if (candidateObj && (!candidateObj.enabled || candidateObj.autoWeight <= 0)) {
+        const fallbackId = actionRegistry.pickWeightedAutoAction(
+          actionRegistry.list().map((a) => a.id)
+        );
+        startBehavior((fallbackId || 'idle') as CatBehavior, true);
+      } else {
+        startBehavior(intent as CatBehavior, true);
+      }
     }
   }
 
@@ -3750,7 +3813,20 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       return respond('🔴 *LOCKED ON!* I will catch that elusive red dot!', 'predator_stare', 'chirp');
     }
 
-    // Rich 58-behavior talkback rules
+    // OOP ActionRegistry match first (prioritizes cloned custom stickers & user-tuned keywords!)
+    const matchedAction = actionRegistry.matchTalkback(clean);
+    if (matchedAction) {
+      startBehavior(matchedAction.id);
+      if (matchedAction.sound.enabled) playActionSound(matchedAction, true);
+      const reply = matchedAction.talkbackReply || matchedAction.pickEmote();
+      showEmote(reply, 2600);
+      if (feedbackLog[feedbackLog.length - 1]?.text !== reply) {
+        pushFeedback('cat', reply, matchedAction.id);
+      }
+      return reply;
+    }
+
+    // Rich 58-behavior talkback rules (fallback for phrasing variants)
     const talkRules: Array<[RegExp, CatBehavior, string, string?]> = [
       [/\b(slow\s*blink|i\s*love\s*you|love\s*you|kiss)\b|愛你|眨眼/, 'slow_blink', '💕 *slow blink…* That means I love you in cat~', 'purr'],
       [/\b(headbonk|bonk|boop|bunt|forehead)\b|磨蹭|蹭頭/, 'headbonk', '🥰 *boop!* Gentle headbonk right onto your hand ♥', 'purr'],
@@ -3817,6 +3893,9 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     apiVersion: 1,
     bodyLang,
     objects: objectRegistry,
+    actions: actionRegistry,
+    exportActionPack: (packName?: string) => actionRegistry.exportPack(packName),
+    importActionPack: (raw: string | ActionStickerPack) => actionRegistry.importPack(raw),
     getName: () => getCatName(),
     setName: (name: string) => setCatName(name),
     getCoat: () => coatState,
@@ -3841,6 +3920,15 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     mountPlaygroundArena: (container: HTMLElement | null, arenaOpts?: PlaygroundArenaOptions) => {
       const cleanup = mountPlaygroundArena(container, {
         objects: objectRegistry,
+        actions: actionRegistry,
+        getActiveActionId: () => activeActionId,
+        previewActionSound: (id: string) => {
+          const act = actionRegistry.get(id);
+          if (!act) return;
+          if (!soundTactile.isEnabled()) soundTactile.setEnabled(true);
+          playActionSound(act, true);
+          notifyUi();
+        },
         getName: () => getCatName(),
         getCoat: () => coatState,
         setCoat: (c: HttycCoat) => setCoat(c),

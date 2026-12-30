@@ -71,6 +71,10 @@ export class SoundAndTactile {
     return Array.from(this.registry.keys());
   }
 
+  getDefaultMeowUrl(): string {
+    return this.defaultMeowUrl;
+  }
+
   isEnabled(): boolean {
     return this.enabled;
   }
@@ -104,30 +108,22 @@ export class SoundAndTactile {
     }
   }
 
-  /** Play the audio registered for a specific behavior or cue, falling back to default meow.mp3. */
-  playBehaviorSound(behaviorOrCue: string, force = false): boolean {
+  /** Play an explicit HttycSoundSpec directly (used by OOP CatAction tuned audio settings). */
+  playSpec(spec: HttycSoundSpec, force = false, fallbackCue = 'meow'): boolean {
     if (!this.enabled || typeof window === 'undefined') return false;
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (!force && nowMs - this.lastSoundTs < 650) return false;
+    if (!force && nowMs - this.lastSoundTs < 550) return false;
     this.lastSoundTs = nowMs;
 
-    const spec =
-      this.registry.get(behaviorOrCue) ||
-      this.registry.get('meow') || {
-        url: this.defaultMeowUrl,
-        volume: 0.4,
-        playbackRate: 1.0,
-        maxDurationMs: 1800,
-      };
-
+    const url = spec.url || this.defaultMeowUrl;
     if (typeof Audio === 'undefined') {
-      this.playSynthFallback(behaviorOrCue);
+      this.playSynthFallback(fallbackCue);
       return false;
     }
 
     try {
       this.stopActiveAudio();
-      const audio = new Audio(spec.url);
+      const audio = new Audio(url);
       audio.volume = Math.max(0, Math.min(1, spec.volume ?? 0.42));
       audio.playbackRate = Math.max(0.5, Math.min(2.0, spec.playbackRate ?? 1.0));
       this.activeAudio = audio;
@@ -135,7 +131,7 @@ export class SoundAndTactile {
       if (p && typeof p.catch === 'function') {
         p.catch(() => {
           if (this.activeAudio === audio) this.activeAudio = null;
-          this.playSynthFallback(behaviorOrCue);
+          this.playSynthFallback(fallbackCue);
         });
       }
       if (spec.maxDurationMs && spec.maxDurationMs > 0) {
@@ -145,9 +141,22 @@ export class SoundAndTactile {
       }
       return true;
     } catch {
-      this.playSynthFallback(behaviorOrCue);
+      this.playSynthFallback(fallbackCue);
       return false;
     }
+  }
+
+  /** Play the audio registered for a specific behavior or cue, falling back to default meow.mp3. */
+  playBehaviorSound(behaviorOrCue: string, force = false): boolean {
+    const spec =
+      this.registry.get(behaviorOrCue) ||
+      this.registry.get('meow') || {
+        url: this.defaultMeowUrl,
+        volume: 0.4,
+        playbackRate: 1.0,
+        maxDurationMs: 1800,
+      };
+    return this.playSpec(spec, force, behaviorOrCue);
   }
 
   private getCtx(): AudioContext | null {

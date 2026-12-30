@@ -273,3 +273,10 @@ test('ActionRegistry guards disabled auto-roam pool and empty emotes fallback', 
   assert.equal(reg.pickWeightedAutoAction(['blep', 'yawn']), null);
   assert.equal(reg.get('blep')?.pickEmote(), reg.get('blep')?.title);
 });
+
+test('SoundAndTactile.playSpec respects muted-by-default constraint', async () => {
+  const { SoundAndTactile } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const st = new SoundAndTactile({ soundBaseUrl: '/sounds/httyc/' });
+  assert.equal(typeof st.playSpec, 'function');
+  assert.equal(st.playSpec({ url: '/sounds/httyc/meow.mp3', volume: 0.5, playbackRate: 1.2, maxDurationMs: 800 }, true), false);
+});

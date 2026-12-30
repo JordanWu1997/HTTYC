@@ -1,4 +1,5 @@
 import type { ObjectRegistry } from '../objects/ObjectRegistry';
+import type { ActionRegistry } from '../actions/ActionRegistry';
 import type { HttycCareMode, HttycCoat } from '../objects/types';
 import { BEHAVIOR_GROUPS } from './behaviors';
 
@@ -17,6 +18,9 @@ export interface PlaygroundFeedbackItem {
 
 export interface PlaygroundArenaController {
   readonly objects: ObjectRegistry;
+  readonly actions?: ActionRegistry;
+  getActiveActionId?: () => string;
+  previewActionSound?: (id: string) => void;
   getName(): string;
   getCoat(): HttycCoat;
   setCoat(coat: HttycCoat): void;

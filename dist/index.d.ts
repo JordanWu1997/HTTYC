@@ -155,6 +155,7 @@ export interface HttycMountOptions {
   onActivate?: () => void;
   storagePrefix?: string;
   soundBaseUrl?: string;
+  stickerBaseUrl?: string;
   soundMap?: Record<string, string | HttycSoundSpec>;
   defaultCoat?: HttycCoat;
 }
@@ -167,6 +168,9 @@ export interface HttycHandle {
   readonly apiVersion: 1;
   readonly bodyLang: any;
   readonly objects: ObjectRegistry;
+  readonly actions: ActionRegistry;
+  exportActionPack(packName?: string): ActionStickerPack;
+  importActionPack(raw: string | ActionStickerPack): { ok: boolean; imported: number; error?: string };
   getName(): string;
   setName(name: string): void;
   getCoat(): HttycCoat;
