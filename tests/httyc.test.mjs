@@ -102,14 +102,17 @@ test('ObjectRegistry manages self-contained Care Station and Toy objects indepen
   assert.ok(new FoodBowlObject().id === 'food_bowl' && new WaterDishObject().id === 'water_dish');
   assert.ok(new LitterBoxObject().id === 'litter_box' && new CatBedObject().id === 'cat_bed');
 
-  // Toggle & step PaperBoxObject under gravity cleanly with zero DOM mounted
+  // Toggle & step PaperBoxObject and CatnipObject under gravity cleanly with zero DOM mounted
   box.active = true;
   box.y = 100;
   box.vy = 0;
   box.onGround = false;
+  const catnip = registry.get('catnip');
+  catnip.drop(240, 110);
   for (let i = 0; i < 60; i++) registry.stepAll(1 / 60, []);
   assert.ok(box.y > 100, 'PaperBoxObject falls downward under gravity');
   assert.equal(box.onGround, true, 'PaperBoxObject lands on floor');
+  assert.ok(catnip.y > 110 && catnip.onGround, 'CatnipObject falls downward under gravity and lands');
 
   // Toggle & bat YarnBallObject
   yarn.active = true;

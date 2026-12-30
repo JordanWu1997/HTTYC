@@ -1,10 +1,11 @@
 import { PHYSICS } from '../core/PhysicsEngine';
 import type { PlaygroundSurface } from '../core/types';
-import type { HttycWorldObject, HttycObjectPoint } from './types';
+import { getViewportFloorBottom, type HttycWorldObject, type HttycObjectPoint } from './types';
 
 /**
  * Shared base class for self-contained draggable, gravity-obeying Care Station World Objects
  * (Food Bowl, Water/Milk Dish, Litter Box, Cat Bed) inside #httyc-objects-layer.
+ * Obeys real +1650 px/s² downward gravity and lands on page lines, buttons, cards, and bottom dock!
  */
 export abstract class BaseCareObject implements HttycWorldObject {
   abstract readonly id: string;
@@ -16,7 +17,8 @@ export abstract class BaseCareObject implements HttycWorldObject {
 
   active = false;
   x = 120;
-  y = 520;
+  y = 180;
+  vx = 0;
   vy = 0;
   readonly width: number;
   readonly height: number;
@@ -29,6 +31,9 @@ export abstract class BaseCareObject implements HttycWorldObject {
   protected dragMoved = false;
   protected dragOffsetX = 0;
   protected dragOffsetY = 0;
+  protected lastDragX = 0;
+  protected lastDragY = 0;
+  protected lastDragTs = 0;
   private onInteract?: () => void;
 
   constructor(width: number, height: number, defaultXFrac: number) {
@@ -84,28 +89,46 @@ export abstract class BaseCareObject implements HttycWorldObject {
       this.dragging = true;
       this.dragMoved = false;
       this.onGround = false;
+      this.vx = 0;
       this.vy = 0;
-      this.dragOffsetX = (e.clientX ?? this.x) - this.x;
-      this.dragOffsetY = (e.clientY ?? this.y) - this.y;
+      const cx = e.clientX ?? this.x;
+      const cy = e.clientY ?? this.y;
+      this.dragOffsetX = cx - this.x;
+      this.dragOffsetY = cy - this.y;
+      this.lastDragX = cx;
+      this.lastDragY = cy;
+      this.lastDragTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       try { el?.setPointerCapture?.(e.pointerId); } catch {}
     });
 
     el.addEventListener('pointermove', (e: any) => {
       if (!this.dragging) return;
       const vw = typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280;
-      const vh = typeof window !== 'undefined' ? window.innerHeight || 800 : 800;
-      const nx = Math.max(8, Math.min(vw - this.width - 8, (e.clientX ?? this.x) - this.dragOffsetX));
-      const ny = Math.max(48, Math.min(vh - this.height - 6, (e.clientY ?? this.y) - this.dragOffsetY));
+      const floorBottom = getViewportFloorBottom();
+      const cx = e.clientX ?? this.x;
+      const cy = e.clientY ?? this.y;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const dt = Math.max(0.008, (now - this.lastDragTs) / 1000);
+      const nx = Math.max(8, Math.min(vw - this.width - 8, cx - this.dragOffsetX));
+      const ny = Math.max(48, Math.min(floorBottom - this.height, cy - this.dragOffsetY));
       if (Math.hypot(nx - this.x, ny - this.y) > 4) this.dragMoved = true;
+      this.vx = Math.max(-420, Math.min(420, ((cx - this.lastDragX) / dt) * 0.35));
+      this.vy = Math.max(-420, Math.min(420, ((cy - this.lastDragY) / dt) * 0.35));
+      this.lastDragX = cx;
+      this.lastDragY = cy;
+      this.lastDragTs = now;
       this.x = nx;
       this.y = ny;
       this.render();
     });
 
-    const endDrag = () => {
+    const endDrag = (e: any) => {
       if (!this.dragging) return;
       this.dragging = false;
+      try { el?.releasePointerCapture?.(e.pointerId); } catch {}
       if (!this.dragMoved) {
+        this.vx = 0;
+        this.vy = 0;
         this.handleClick();
       }
     };
@@ -142,8 +165,10 @@ export abstract class BaseCareObject implements HttycWorldObject {
     if (next && typeof window !== 'undefined') {
       const vw = window.innerWidth || 1280;
       const vh = window.innerHeight || 800;
-      this.x = Math.max(14, Math.min(vw - this.width - 14, Math.round(vw * this.defaultXFrac - this.width * 0.5)));
-      this.y = Math.max(120, vh - this.height - 80);
+      this.x = Math.max(12, Math.min(vw - this.width - 12, Math.round(vw * this.defaultXFrac - this.width * 0.5)));
+      // Drop from upper-mid viewport so downward gravity visibly lands on page cards, lines, buttons, or bottom dock!
+      this.y = Math.max(82, Math.min(vh * 0.32, 220));
+      this.vx = 0;
       this.vy = 0;
       this.onGround = false;
       this.el?.classList.remove('hidden');
@@ -156,24 +181,59 @@ export abstract class BaseCareObject implements HttycWorldObject {
   }
 
   step(dt: number, surfaces: PlaygroundSurface[]): void {
-    if (!this.active || this.dragging || this.onGround) return;
-    const vh = typeof window !== 'undefined' ? window.innerHeight || 800 : 800;
+    if (!this.active || this.dragging) return;
+    const vw = typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280;
+    const floor = getViewportFloorBottom() - this.height;
+    const cx = this.x + this.width * 0.5;
+
+    // If resting on a surface, verify it is still underneath (e.g. after scrolling/resizing); otherwise fall under gravity!
+    if (this.onGround) {
+      const onFloor = Math.abs(this.y - floor) <= 3;
+      if (!onFloor) {
+        const stillSupported = surfaces.some(
+          (s) => cx >= s.rawLeft - 4 && cx <= s.rawRight + 4 && Math.abs(this.y + this.height - s.top) <= 6
+        );
+        if (!stillSupported) this.onGround = false;
+      }
+      if (this.y > floor) {
+        this.y = floor;
+        this.render();
+      }
+      if (this.onGround) return;
+    }
+
     const prevBottom = this.y + this.height;
     this.vy = Math.min(PHYSICS.TERMINAL_VY, this.vy + PHYSICS.GRAVITY * dt);
+    this.x += this.vx * dt;
     this.y += this.vy * dt;
-    const cx = this.x + this.width * 0.5;
-    for (const s of surfaces) {
-      if (cx >= s.rawLeft && cx <= s.rawRight && prevBottom <= s.top + 10 && this.y + this.height >= s.top) {
-        this.y = s.top - this.height;
-        this.vy = 0;
-        this.onGround = true;
-        break;
+    this.vx *= Math.exp(-3.2 * dt);
+    if (Math.abs(this.vx) < 4) this.vx = 0;
+
+    if (this.x < 8) {
+      this.x = 8;
+      this.vx = Math.abs(this.vx) * 0.4;
+    } else if (this.x > vw - this.width - 8) {
+      this.x = vw - this.width - 8;
+      this.vx = -Math.abs(this.vx) * 0.4;
+    }
+
+    const nextCx = this.x + this.width * 0.5;
+    if (this.vy >= 0) {
+      for (const s of surfaces) {
+        if (nextCx >= s.rawLeft - 4 && nextCx <= s.rawRight + 4 && prevBottom <= s.top + 12 && this.y + this.height >= s.top) {
+          this.y = s.top - this.height;
+          this.vy = 0;
+          this.vx = 0;
+          this.onGround = true;
+          break;
+        }
       }
     }
-    const floor = vh - this.height - 6;
+
     if (!this.onGround && this.y >= floor) {
       this.y = floor;
       this.vy = 0;
+      this.vx = 0;
       this.onGround = true;
     }
     this.render();

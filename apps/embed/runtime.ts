@@ -62,6 +62,9 @@ export interface HttycHandle {
   setName(name: string): void;
   getCareMode(): HttycCareMode;
   setCareMode(mode: HttycCareMode): void;
+  isCursorTrackEnabled(): boolean;
+  setCursorTrackEnabled(on: boolean): void;
+  toggleObject(id: string, force?: boolean): boolean;
   mountPlaygroundArena(container: HTMLElement | null): () => void;
   mountConfigPanel(container: HTMLElement | null, panelOpts?: ConfigPanelOptions): () => void;
   mountCareDock(container: HTMLElement | null): () => void;
@@ -134,6 +137,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const CAT_SIZE_KEY = opts.storagePrefix ? `${opts.storagePrefix}_size_v1` : 'nyx_cat_size_v1';
   const ROAM_KEY = opts.storagePrefix ? `${opts.storagePrefix}_roam_v1` : 'nyx_cat_roam_v1';
   const CARE_MODE_KEY = opts.storagePrefix ? `${opts.storagePrefix}_care_mode_v1` : 'httyc_care_mode_v1';
+  const CURSOR_TRACK_KEY = opts.storagePrefix ? `${opts.storagePrefix}_cursor_track_v1` : 'httyc_cursor_track_v1';
   let catNameState = 'Noir';
   try {
     const savedName = (localStorage.getItem(CAT_NAME_KEY) || '').trim();
@@ -411,14 +415,41 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   popYarnBtn?.addEventListener('click', () => toggleYarnBallToy());
 
   function refreshLedges(force = false): Ledge[] {
-    // Keep kitty cleanly inside the chatbox arena floor in Original mode, or bottom floor on phones
-    if (isChatArenaActive() || isPhone()) return [];
+    // Keep kitty cleanly inside the confined mini stage when active; otherwise scan real surfaces (lines, buttons, cards, bottom dock) on BOTH PC and Phone!
+    if (isChatArenaActive()) return [];
     return envScanner.getSurfaces(force);
   }
 
   const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let storedRoam = localStorage.getItem(ROAM_KEY);
   let roamEnabled = storedRoam !== null ? storedRoam === '1' : !prefersReduced;
+  let cursorTrackEnabled = true;
+  try {
+    const savedCursor = localStorage.getItem(CURSOR_TRACK_KEY);
+    if (savedCursor !== null) cursorTrackEnabled = savedCursor === '1';
+  } catch {}
+
+  function setCursorTrackEnabled(on: boolean) {
+    cursorTrackEnabled = Boolean(on);
+    try { localStorage.setItem(CURSOR_TRACK_KEY, cursorTrackEnabled ? '1' : '0'); } catch {}
+    if (!cursorTrackEnabled) {
+      resetHeadAim();
+      if (
+        behavior === 'chase_mouse' ||
+        behavior === 'jump_cursor_try' ||
+        behavior === 'jump_cursor_catch' ||
+        behavior === 'cling_cursor' ||
+        (behavior === 'predator_stare' && stareTargetKind === 'mouse') ||
+        (behavior === 'sprint_attack' && stareTargetKind === 'mouse')
+      ) {
+        startBehavior('idle');
+      }
+      narrate('🚫 Trace Mouse OFF — Noir ignores your mouse pointer (toys & laser still work!).', 'idle');
+    } else {
+      narrate('🖱️ Trace Mouse ON — Noir watches and playfully chases your cursor!', 'happy');
+    }
+    notifyUi();
+  }
 
   // -------------------------------------------------------------------------
   // Real Cat Owner Care Station (Optional Toggle: ON by default on PC, OFF by default on Phone!)
@@ -2120,6 +2151,9 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     if (moved < 6) return;
     lastMouseMoveTs = now;
 
+    // Optional Trace Mouse mode: when disabled, ignore cursor tracking & pounces (laser/feather handled above!)
+    if (!cursorTrackEnabled) return;
+
     // Live FOV + Hearing-Cone Perception whenever mouse moves near Noir!
     syncBodyFromLegacy();
     body.facingLeft = Boolean(launcher?.classList.contains('cat-facing-left'));
@@ -3348,7 +3382,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       return laserActive;
     }
     if (id === 'yarn_ball') {
-      toggleYarnBall(force);
+      toggleYarnBallToy(force);
       notifyUi();
       return yarnObj.active;
     }
@@ -3356,10 +3390,10 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       const on = objectRegistry.toggle('paper_box', force);
       if (on) {
         soundTactile.playChirp();
-        narrate('📦 Paper Box dropped! If I fits, I sits…', 'happy');
-        if (!_isWindowOpen() && onGround) startBehavior('box_sit');
+        narrate('📦 Paper Box dropped! Drag it anywhere — if I fits, I sits…', 'happy');
+        if (!_isWindowOpen() && onGround) window.setTimeout(() => startBehavior('box_trap'), 280);
       } else {
-        if (behavior === 'box_sit') behavior = 'idle';
+        if (behavior === 'box_trap') startBehavior('idle');
         narrate('📦 Paper Box tucked away.', 'idle');
       }
       notifyUi();
@@ -3371,24 +3405,34 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         if (laserActive) setLaserActive(false);
         soundTactile.playChirp();
         narrate('🪶 Feather Wand ON! Wave your mouse for springy leaps!', 'happy');
+        if (!_isWindowOpen()) startBehavior('chase_feather');
       } else {
-        if (behavior === 'chase_feather') behavior = 'idle';
+        if (behavior === 'chase_feather') startBehavior('idle');
         narrate('🪶 Feather Wand put away.', 'idle');
       }
       notifyUi();
       return on;
     }
     if (id === 'catnip') {
-      catnipObj.drop(
-        Math.max(90, Math.min((window.innerWidth || 1280) - 90, catX + catW * 0.5)),
-        floorY() + catH - 10
-      );
-      objectRegistry.emit();
-      soundTactile.playChirp();
-      narrate('🌿 Catnip pinch dropped! *euphoric wiggle!*', 'happy');
-      startBehavior('catnip_bliss');
+      const next = force !== undefined ? force : !catnipObj.isActive();
+      if (next) {
+        const vw = window.innerWidth || 1280;
+        const vh = window.innerHeight || 800;
+        const nx = Math.max(60, Math.min(vw - 60, catX + (Math.random() < 0.5 ? -80 : 80)));
+        const ny = Math.max(92, Math.min(vh * 0.28, 210));
+        catnipObj.drop(nx, ny);
+        objectRegistry.emit();
+        soundTactile.playChirp();
+        narrate('🌿 Catnip pinch dropped! *euphoric wiggle!*', 'happy');
+        startBehavior('catnip_rush');
+      } else {
+        catnipObj.toggle(false);
+        objectRegistry.emit();
+        if (behavior === 'catnip_rush') startBehavior('idle');
+        narrate('🌿 Catnip swept away.', 'idle');
+      }
       notifyUi();
-      return true;
+      return catnipObj.isActive();
     }
     const res = objectRegistry.toggle(id, force);
     notifyUi();
@@ -3396,33 +3440,18 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   }
 
   function refillFoodAction() {
-    care.food = 100;
-    care.lastTick = Date.now();
-    saveCare();
-    syncCareUI(true);
+    refillCare('food');
     notifyUi();
-    showEmote('🐟 *refilled!*', 1400);
-    if (isChatArenaActive() || !_isWindowOpen()) startBehavior('eat');
   }
 
   function refillWaterAction() {
-    care.water = 100;
-    care.lastTick = Date.now();
-    saveCare();
-    syncCareUI(true);
+    refillCare('water');
     notifyUi();
-    showEmote('💧 *fresh water!*', 1400);
-    if (isChatArenaActive() || !_isWindowOpen()) startBehavior('drink');
   }
 
   function cleanLitterAction() {
-    care.litter = 100;
-    care.lastTick = Date.now();
-    saveCare();
-    syncCareUI(true);
+    refillCare('litter');
     notifyUi();
-    showEmote('✨ *sparkling clean!*', 1500);
-    if (behavior === 'mad_demand') startBehavior('happy');
   }
 
   const ARENA_TRICKS: CatBehavior[] = ['thinking', 'blep', 'show_beans', 'tail_chase', 'yawn', 'airplane_ears', 'radar_ears', 'spready_toes', 'belly_trap', 'ear_wash', 'stretch', 'crab_walk', 'croissant_nap', 'chin_rub', 'lip_lick'];
@@ -3438,12 +3467,16 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     setName: (name: string) => setCatName(name),
     getCareMode: () => careMode,
     setCareMode: (m: HttycCareMode) => setCareMode(m),
+    isCursorTrackEnabled: () => cursorTrackEnabled,
+    setCursorTrackEnabled: (on: boolean) => setCursorTrackEnabled(on),
+    toggleObject: (id: string, force?: boolean) => toggleObjectById(id, force),
     subscribe: (cb: () => void) => {
       uiListeners.add(cb);
       return () => uiListeners.delete(cb);
     },
     mountPlaygroundArena: (container: HTMLElement | null) => {
       const cleanup = mountPlaygroundArena(container, {
+        objects: objectRegistry,
         getName: () => getCatName(),
         getCareMode: () => careMode,
         setCareMode: (m: HttycCareMode) => setCareMode(m),
@@ -3464,11 +3497,9 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           syncArenaConfinement(false);
           notifyUi();
         },
+        toggleObject: (id: string) => toggleObjectById(id),
         startBehavior: (act: string) => startBehavior(act as CatBehavior),
-        playArenaRandomTrick: () => {
-          const pick = ARENA_TRICKS[Math.floor(Math.random() * ARENA_TRICKS.length)];
-          startBehavior(pick);
-        },
+        playRandomTrick: () => playRandomTrick(),
         subscribe: (cb) => { uiListeners.add(cb); return () => uiListeners.delete(cb); },
       });
       uiPanelCleanups.push(cleanup);
@@ -3512,6 +3543,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           setName: (n: string) => setCatName(n),
           getCareMode: () => careMode,
           setCareMode: (m: HttycCareMode) => setCareMode(m),
+          isCursorTrackEnabled: () => cursorTrackEnabled,
+          setCursorTrackEnabled: (on: boolean) => setCursorTrackEnabled(on),
           isCareDockOn: () => careDockOn,
           toggleCareDock: () => {
             careDockOn = !careDockOn;

@@ -1,5 +1,6 @@
 import type { ObjectRegistry } from '../objects/ObjectRegistry';
 import type { HttycCareMode } from '../objects/types';
+import { BEHAVIOR_GROUPS } from './behaviors';
 
 export interface ConfigPanelOptions {
   expanded?: boolean;
@@ -14,6 +15,8 @@ export interface ConfigPanelController {
   setName(name: string): void;
   getCareMode(): HttycCareMode;
   setCareMode(mode: HttycCareMode): void;
+  isCursorTrackEnabled(): boolean;
+  setCursorTrackEnabled(on: boolean): void;
   isCareDockOn(): boolean;
   toggleCareDock(): void;
   isRoamEnabled(): boolean;
@@ -28,39 +31,6 @@ export interface ConfigPanelController {
   toggleObject(id: string): void;
   subscribe(cb: () => void): () => void;
 }
-
-const BEHAVIOR_GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
-  {
-    title: 'Face, Tongue & Ears',
-    items: [
-      ['thinking', '💭 Think'], ['blep', '😛 Blep'], ['yawn', '🥱 Fang Yawn'],
-      ['lip_lick', '😋 Lip Lick'], ['ekekek', '🗣️ Ekekek'], ['head_shake', '💫 Head Shake'],
-      ['chin_rub', '🥰 Chin Rub'], ['sneeze', '🤧 Sneeze'], ['airplane_ears', '✈️ Airplane'],
-      ['radar_ears', '📡 Radar Ears'],
-    ],
-  },
-  {
-    title: 'Paws, Beans & Claws',
-    items: [
-      ['show_beans', '🐾 Toe Beans'], ['spready_toes', '🖐️ Spready'], ['screen_tap', '🪟 Tap Glass'],
-      ['belly_trap', '🪤 Belly Roll'], ['bunny_kick', '🐇 Bunny Kick'], ['slow_poke', '👉 Slow Poke'],
-      ['air_biscuits', '🥐 Air Biscuits'], ['ear_wash', '🧼 Ear Wash'], ['scratch_post', '🪑 Claw Scars'],
-      ['knead', '🐾 Knead'],
-    ],
-  },
-  {
-    title: 'Playground & Real Cat Quirks',
-    items: [
-      ['tail_dangle', '🐈 Tail Dangle'], ['liquid_cat', '💧 Sploot'], ['tightrope', '🎪 Tightrope'],
-      ['curtain_peek', '🫣 Edge Peek'], ['greebles', '👻 Greebles!'], ['crab_walk', '🦀 Crab Hop'],
-      ['croissant_nap', '🥐 Croissant'], ['reading_buddy', '📖 Read Buddy'], ['tail_chase', '🌀 Tail Chase'],
-      ['sniff_inspect', '👃 Sniff'], ['sunbeam_nap', '☀️ Cozy Perch'], ['startle', '😳 Startle'],
-      ['predator_stare', '👀 Sprint'], ['peek_hide', '🙈 Shy Peek'], ['stair_step', '🪜 Stairs'],
-      ['climb', '🧗 Climb'], ['yarn_play', '🧶 Graph Yarn'], ['groom', '👅 Groom'],
-      ['stretch', '🧘 Stretch'], ['loaf', '🍞 Loaf'], ['hiss', '🐍 Hiss'], ['puff', '🐡 Puff Up'],
-    ],
-  },
-];
 
 function escHtml(s: string): string {
   return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
@@ -88,14 +58,14 @@ export function mountConfigPanel(
     .filter((o) => o.kind === 'care')
     .map(
       (o) =>
-        `<button type="button" data-httyc-cfg-obj="${escHtml(o.id)}" class="httyc-cfg-obj-btn">${escHtml(o.icon)} ${escHtml(o.label)}</button>`
+        `<button type="button" data-httyc-cfg-obj="${escHtml(o.id)}" class="httyc-cfg-obj-btn"><span class="httyc-ico" aria-hidden="true">${escHtml(o.icon)}</span><span>${escHtml(o.label)}</span></button>`
     )
     .join('');
   const toyObjectsHtml = allObjects
     .filter((o) => o.kind !== 'care')
     .map(
       (o) =>
-        `<button type="button" data-httyc-cfg-obj="${escHtml(o.id)}" class="httyc-cfg-obj-btn${o.desktopOnly ? ' httyc-cfg-obj-desktop' : ''}">${escHtml(o.icon)} ${escHtml(o.label)}</button>`
+        `<button type="button" data-httyc-cfg-obj="${escHtml(o.id)}" class="httyc-cfg-obj-btn${o.desktopOnly ? ' httyc-cfg-obj-desktop' : ''}"><span class="httyc-ico" aria-hidden="true">${escHtml(o.icon)}</span><span>${escHtml(o.label)}</span></button>`
     )
     .join('');
 
@@ -106,7 +76,7 @@ export function mountConfigPanel(
             .map(([act, lbl]) => `<button type="button" data-httyc-act="${act}" class="httyc-cfg-act-btn">${lbl}</button>`)
             .join('')}${
             idx === BEHAVIOR_GROUPS.length - 1
-              ? `<button type="button" data-httyc-rand class="httyc-cfg-act-btn" style="border-color:var(--accent-soft,#c7775e);background:var(--accent-tint,#f6ebe6);color:var(--accent,#a34e37);font-weight:600;">🎲 Random</button>`
+              ? `<button type="button" data-httyc-rand class="httyc-cfg-act-btn httyc-cfg-act-accent">🎲 Random Trick</button>`
               : ''
           }</div>`
       ).join('')
@@ -115,8 +85,8 @@ export function mountConfigPanel(
   root.innerHTML = `
     <details class="httyc-cfg-card"${openAttr}>
       <summary class="httyc-cfg-summary">
-        <span>🏷️ Companion Profile (<span data-httyc-name-lbl>${escHtml(ctrl.getName())}</span>)</span>
-        <span>▾</span>
+        <span><span class="httyc-ico" aria-hidden="true">🏷️</span> Companion Profile (<span data-httyc-name-lbl>${escHtml(ctrl.getName())}</span>)</span>
+        <span class="httyc-cfg-chevron" aria-hidden="true">▾</span>
       </summary>
       <div class="httyc-cfg-body">
         <div class="httyc-cfg-row">
@@ -125,8 +95,8 @@ export function mountConfigPanel(
         </div>
 
         <div class="httyc-cfg-kv httyc-cfg-kv-wide">
-          <div>
-            <div style="font-weight:600;">Care System Mode</div>
+          <div class="httyc-cfg-kv-text">
+            <div class="httyc-cfg-label">Care System Mode</div>
             <div data-httyc-care-mode-desc class="httyc-cfg-hint">Instant: eat, drink, litter &amp; nap anywhere.</div>
           </div>
           <div class="httyc-cfg-seg" role="group" aria-label="Care System Mode">
@@ -135,25 +105,36 @@ export function mountConfigPanel(
           </div>
         </div>
 
+        <div class="httyc-cfg-kv httyc-cfg-kv-wide">
+          <div class="httyc-cfg-kv-text">
+            <div class="httyc-cfg-label">Trace Mouse (Cursor)</div>
+            <div data-httyc-cursor-desc class="httyc-cfg-hint">Follows, watches, and playfully pounces at your pointer.</div>
+          </div>
+          <div class="httyc-cfg-seg" role="group" aria-label="Trace Mouse Mode">
+            <button type="button" data-httyc-cursor-mode="on" aria-pressed="true">🖱️ ON</button>
+            <button type="button" data-httyc-cursor-mode="off" aria-pressed="false">🚫 OFF</button>
+          </div>
+        </div>
+
         <div class="httyc-cfg-grid-2">
           ${
             showVisible
               ? `<div class="httyc-cfg-kv">
-                  <span>Show Cat on Page</span>
+                  <span class="httyc-cfg-label">Show Cat on Page</span>
                   <button type="button"${idAttr('fa-cat-visible-toggle')} data-cat-toggle-btn class="httyc-cfg-btn" aria-pressed="true">🐱 ON</button>
                 </div>`
               : ''
           }
           <div class="httyc-cfg-kv">
-            <span>Roam on Page</span>
+            <span class="httyc-cfg-label">Roam on Page</span>
             <button type="button"${idAttr('fa-roam-toggle')} data-httyc-roam-toggle class="httyc-cfg-btn">🐾 ON</button>
           </div>
           <div class="httyc-cfg-kv">
-            <span>Soft Cat Sounds</span>
+            <span class="httyc-cfg-label">Soft Cat Sounds</span>
             <button type="button"${idAttr('fa-sound-toggle')} data-httyc-sound-toggle class="httyc-cfg-btn" aria-pressed="false">🔇 OFF</button>
           </div>
           <div class="httyc-cfg-kv">
-            <span>Kitty Size</span>
+            <span class="httyc-cfg-label">Kitty Size</span>
             <div class="httyc-cfg-stepper">
               <button type="button"${idAttr('fa-size-down')} data-httyc-size="-1" aria-label="Smaller kitty">−</button>
               <span${idAttr('fa-size-label')} data-httyc-size-lbl>${escHtml(ctrl.getSizeLabel())}</span>
@@ -166,16 +147,16 @@ export function mountConfigPanel(
 
     <details class="httyc-cfg-card"${openAttr}>
       <summary class="httyc-cfg-summary">
-        <span>⚡ <span data-httyc-name-lbl>${escHtml(ctrl.getName())}</span> Energy &amp; Quick Care</span>
-        <span data-httyc-energy-val style="font-family:monospace;color:var(--ok,#2e7d57);">100%</span>
+        <span><span class="httyc-ico" aria-hidden="true">⚡</span> <span data-httyc-name-lbl>${escHtml(ctrl.getName())}</span> Energy &amp; Quick Care</span>
+        <span data-httyc-energy-val class="httyc-cfg-energy-num">100%</span>
       </summary>
       <div class="httyc-cfg-body">
         <div class="httyc-cfg-energy-track"><div data-httyc-energy-bar class="httyc-cfg-energy-fill" style="width:100%;"></div></div>
         <div class="httyc-cfg-grid-4">
-          <button type="button" data-httyc-act="eat" class="httyc-cfg-btn">🐟 Eat</button>
-          <button type="button" data-httyc-act="drink" class="httyc-cfg-btn">🥛 Drink</button>
-          <button type="button" data-httyc-act="use_litter" class="httyc-cfg-btn">🪣 Litter</button>
-          <button type="button" data-httyc-act="nap" class="httyc-cfg-btn">🛏️ Nap</button>
+          <button type="button" data-httyc-act="eat" class="httyc-cfg-btn"><span class="httyc-ico" aria-hidden="true">🐟</span> Eat</button>
+          <button type="button" data-httyc-act="drink" class="httyc-cfg-btn"><span class="httyc-ico" aria-hidden="true">🥛</span> Drink</button>
+          <button type="button" data-httyc-act="use_litter" class="httyc-cfg-btn"><span class="httyc-ico" aria-hidden="true">🪣</span> Litter</button>
+          <button type="button" data-httyc-act="nap" class="httyc-cfg-btn"><span class="httyc-ico" aria-hidden="true">🛏️</span> Nap</button>
         </div>
         <p data-httyc-care-action-note class="httyc-cfg-hint" style="margin:0;">
           Instant mode: tap any care action to perform it immediately where your kitty is.
@@ -187,8 +168,8 @@ export function mountConfigPanel(
       showToybox || showTricks
         ? `<details class="httyc-cfg-card"${openAttr}>
             <summary class="httyc-cfg-summary">
-              <span>🎮 World Objects &amp; Realistic Behaviors</span>
-              <span>▾</span>
+              <span><span class="httyc-ico" aria-hidden="true">🎮</span> World Objects &amp; Realistic Behaviors</span>
+              <span class="httyc-cfg-chevron" aria-hidden="true">▾</span>
             </summary>
             <div class="httyc-cfg-body">
               ${
@@ -225,13 +206,21 @@ export function mountConfigPanel(
   const energyVal = root.querySelector?.<HTMLElement>('[data-httyc-energy-val]');
   const energyBar = root.querySelector?.<HTMLElement>('[data-httyc-energy-bar]');
   const careModeDesc = root.querySelector?.<HTMLElement>('[data-httyc-care-mode-desc]');
+  const cursorDesc = root.querySelector?.<HTMLElement>('[data-httyc-cursor-desc]');
   const careActionNote = root.querySelector?.<HTMLElement>('[data-httyc-care-action-note]');
   const careModeBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-httyc-care-mode]') || []);
+  const cursorModeBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-httyc-cursor-mode]') || []);
 
   careModeBtns.forEach((b) => {
     b.addEventListener('click', () => {
       const m = b.dataset?.httycCareMode === 'objects' ? 'objects' : 'instant';
       ctrl.setCareMode(m);
+    });
+  });
+
+  cursorModeBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      ctrl.setCursorTrackEnabled(b.dataset?.httycCursorMode === 'on');
     });
   });
 
@@ -257,6 +246,7 @@ export function mountConfigPanel(
   const sync = () => {
     const nm = ctrl.getName();
     const careMode = ctrl.getCareMode();
+    const cursorOn = ctrl.isCursorTrackEnabled();
     Array.from(root.querySelectorAll?.<HTMLElement>('[data-httyc-name-lbl]') || []).forEach((el) => {
       el.textContent = nm;
     });
@@ -265,11 +255,21 @@ export function mountConfigPanel(
       b.classList.toggle('is-active', active);
       b.setAttribute('aria-pressed', String(active));
     });
+    cursorModeBtns.forEach((b) => {
+      const active = (b.dataset?.httycCursorMode === 'on') === cursorOn;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
     if (careModeDesc) {
       careModeDesc.textContent =
         careMode === 'objects'
           ? 'Objects: kitty ONLY eats, drinks, uses litter & naps at their placed objects.'
           : 'Instant: kitty immediately eats, drinks, uses litter & naps anywhere.';
+    }
+    if (cursorDesc) {
+      cursorDesc.textContent = cursorOn
+        ? 'ON: watches, chases, and playfully pounces at your mouse cursor.'
+        : 'OFF: ignores mouse pointer movements (laser & toys still work!).';
     }
     if (careActionNote) {
       careActionNote.textContent =

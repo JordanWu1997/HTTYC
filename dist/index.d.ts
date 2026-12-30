@@ -81,6 +81,9 @@ export interface HttycHandle {
   setName(name: string): void;
   getCareMode(): HttycCareMode;
   setCareMode(mode: HttycCareMode): void;
+  isCursorTrackEnabled(): boolean;
+  setCursorTrackEnabled(on: boolean): void;
+  toggleObject(id: string, force?: boolean): boolean;
   subscribe(cb: () => void): () => void;
   mountPlaygroundArena(container: HTMLElement | null): () => void;
   mountConfigPanel(container: HTMLElement | null, panelOpts?: ConfigPanelOptions): () => void;

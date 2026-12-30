@@ -1,6 +1,6 @@
 import { PHYSICS } from '../core/PhysicsEngine';
 import type { PlaygroundSurface } from '../core/types';
-import type { HttycWorldObject, HttycObjectPoint } from './types';
+import { getViewportFloorBottom, type HttycWorldObject, type HttycObjectPoint } from './types';
 
 const YARN_SVG = `<svg viewBox="0 0 32 32" class="httyc-svg-fill" aria-hidden="true">
   <circle cx="16" cy="16" r="13.5" fill="#d97757" stroke="#8b3f27" stroke-width="1.6" />
@@ -37,7 +37,7 @@ export class YarnBallObject implements HttycWorldObject {
     if (!el) {
       el = doc.createElement('div');
       el.id = this.domId;
-      el.className = 'hidden fa-yarn-ball httyc-prop-fixed httyc-interactive-obj';
+      el.className = 'hidden fa-yarn-ball httyc-prop-fixed httyc-interactive-obj httyc-draggable-prop';
       el.setAttribute('role', 'button');
       el.setAttribute('tabindex', '0');
       el.setAttribute('title', 'Drag & toss the Yarn Ball for Noir to chase and bat!');
@@ -49,7 +49,7 @@ export class YarnBallObject implements HttycWorldObject {
     if (typeof window === 'undefined') return;
 
     el.addEventListener('pointerdown', (e: any) => {
-      if (e.button !== 0) return;
+      if (e.button !== undefined && e.button !== 0) return;
       e.stopPropagation?.();
       this.dragging = true;
       this.vx = 0;
@@ -66,8 +66,9 @@ export class YarnBallObject implements HttycWorldObject {
       const dt = Math.max(0.008, (now - this.lastDragTs) / 1000);
       const dx = e.clientX - this.lastDragX;
       const dy = e.clientY - this.lastDragY;
+      const floorBottom = getViewportFloorBottom();
       this.x = Math.max(this.radius + 6, Math.min((window.innerWidth || 1280) - this.radius - 6, e.clientX));
-      this.y = Math.max(66, Math.min((window.innerHeight || 800) - this.radius - 8, e.clientY));
+      this.y = Math.max(66, Math.min(floorBottom - this.radius, e.clientY));
       this.vx = Math.max(-720, Math.min(720, (dx / dt) * 0.55));
       this.vy = Math.max(-720, Math.min(720, (dy / dt) * 0.55));
       this.lastDragX = e.clientX;
@@ -102,8 +103,8 @@ export class YarnBallObject implements HttycWorldObject {
     if (next && typeof window !== 'undefined') {
       const vw = window.innerWidth || 1280;
       const vh = window.innerHeight || 800;
-      this.x = Math.max(80, Math.min(vw - 80, vw * 0.55));
-      this.y = Math.max(110, vh * 0.35);
+      this.x = Math.max(54, Math.min(vw - 54, vw * 0.55));
+      this.y = Math.max(96, Math.min(vh * 0.3, 220));
       this.vx = (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 90);
       this.vy = -120;
       this.dragging = false;
@@ -126,7 +127,6 @@ export class YarnBallObject implements HttycWorldObject {
   step(dt: number, surfaces: PlaygroundSurface[]): void {
     if (!this.active || this.dragging) return;
     const vw = typeof window !== 'undefined' ? window.innerWidth || 1280 : 1280;
-    const vh = typeof window !== 'undefined' ? window.innerHeight || 800 : 800;
     const r = this.radius;
     const prevBottom = this.y + r;
 
@@ -146,7 +146,7 @@ export class YarnBallObject implements HttycWorldObject {
     if (this.vy >= 0) {
       for (const s of surfaces) {
         if (this.x < s.rawLeft || this.x > s.rawRight) continue;
-        if (prevBottom <= s.top + 10 && this.y + r >= s.top) {
+        if (prevBottom <= s.top + 12 && this.y + r >= s.top) {
           this.y = s.top - r;
           this.vy = Math.abs(this.vy) > 95 ? -this.vy * 0.48 : 0;
           this.vx *= Math.exp(-2.4 * dt);
@@ -157,7 +157,7 @@ export class YarnBallObject implements HttycWorldObject {
       }
     }
 
-    const floor = vh - r - 8;
+    const floor = getViewportFloorBottom() - r;
     if (this.y >= floor) {
       this.y = floor;
       this.vy = Math.abs(this.vy) > 95 ? -this.vy * 0.52 : 0;

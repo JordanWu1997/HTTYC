@@ -3,7 +3,11 @@ import type { PlaygroundSurface, SurfaceKind } from './types';
 
 const SURFACE_SELECTORS = [
   '.site-header',
+  '#mobile-bottom-dock',
+  '#studio-mobile-dock',
   '.card',
+  '.httyc-pg-card',
+  '.httyc-cfg-card',
   'article',
   '.surface-panel',
   '#studio-cells > .card',
@@ -21,6 +25,7 @@ const SURFACE_SELECTORS = [
   'main .btn-secondary',
   'main .tool-btn',
   'main .pill-filter',
+  'main button',
   '#studio-flat-tabs button',
   'figure',
   'main img',
@@ -225,7 +230,8 @@ export class EnvironmentScanner {
       } catch {}
 
       const standY = r.top - catH + PHYSICS.PAW_OFFSET;
-      if (standY < PHYSICS.CEILING_Y - 6 || standY > floorY - 14) return;
+      const isBottomDock = el.id === 'mobile-bottom-dock' || el.id === 'studio-mobile-dock';
+      if (standY < PHYSICS.CEILING_Y - 6 || (!isBottomDock && standY > floorY - 4)) return;
 
       const rawLeftSpan = Math.max(4, r.left + 2);
       const rawRightSpan = Math.min(window.innerWidth - catW - 4, r.right - catW - 2);

@@ -82,7 +82,7 @@ html.dark .httyc-stroke-whisker,
 
 .httyc-launcher {
   position: fixed;
-  z-index: 24;
+  z-index: 26;
   height: 72px;
   width: 86px;
   background: transparent;
@@ -587,9 +587,12 @@ html.dark .httyc-stroke-whisker,
   z-index: 9992;
   width: 74px;
   height: 44px;
-  pointer-events: none;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.22));
 }
+.fa-box-prop:active { cursor: grabbing; }
 
 .fa-feather-prop {
   z-index: 9996;
@@ -601,10 +604,14 @@ html.dark .httyc-stroke-whisker,
 
 .fa-catnip-prop {
   z-index: 9986;
-  width: 38px;
-  height: 24px;
-  pointer-events: none;
+  width: 42px;
+  height: 28px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  filter: drop-shadow(0 3px 5px rgba(34, 120, 74, 0.26));
 }
+.fa-catnip-prop:active { cursor: grabbing; }
 
 .fa-cup-prop {
   z-index: 9993;

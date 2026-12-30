@@ -124,15 +124,15 @@
       },
     });
     pet.mountPlaygroundArena(document.getElementById('httyc-arena'));
-    pet.mountConfigPanel(document.getElementById('httyc-config'), { expanded: true, showVisibleToggle: false });
+    pet.mountConfigPanel(document.getElementById('httyc-config'), { expanded: true, showToybox: false, showTricks: false, showVisibleToggle: false });
     window.__httyc = pet;
 
     document.getElementById('btn-theme').onclick = () => {
       const dark = document.documentElement.classList.toggle('dark');
       pet.setTheme(dark ? 'dark' : 'light');
     };
-    document.getElementById('btn-box').onclick = () => pet.objects.toggle('paper_box');
-    document.getElementById('btn-yarn').onclick = () => pet.objects.toggle('yarn_ball');
+    document.getElementById('btn-box').onclick = () => pet.toggleObject('paper_box');
+    document.getElementById('btn-yarn').onclick = () => pet.toggleObject('yarn_ball');
     document.getElementById('btn-random').onclick = () => pet.playRandomTrick();
     document.getElementById('btn-goto-cfg').onclick = () =>
       pet.goTo(document.getElementById('httyc-config'), { mark: true, say: 'Train me here!' });
