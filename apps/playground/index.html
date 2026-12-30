@@ -64,7 +64,8 @@
         <p class="sub">How To Train Your Cat · Self-contained 2.5D companion, pluggable objects &amp; mountable config UI (<code>apiVersion = 1</code>)</p>
       </div>
       <div class="row">
-        <button id="btn-theme" class="btn" type="button">Dark / Light Coat</button>
+        <button id="btn-coat" class="btn" type="button">🧡 Calico / 🖤 Obsidian Coat</button>
+        <button id="btn-theme" class="btn" type="button">☀️ / 🌙 Page Theme</button>
         <button id="btn-box" class="btn" type="button">📦 Drop Paper Box</button>
         <button id="btn-yarn" class="btn" type="button">🧶 Drop Yarn Ball</button>
         <button id="btn-random" class="btn primary" type="button">Random Trick</button>
@@ -117,9 +118,10 @@
     const pet = mountHttyc({
       rootEl: document.getElementById('httyc-root'),
       storagePrefix: 'httyc_pg',
-      onNarrate: (msg) => { statusEl.textContent = msg; },
+      soundBaseUrl: '/dist/sounds/',
+      narrate: (msg) => { statusEl.textContent = msg; },
       onActivate: () => {
-        pet.startBehavior('happy');
+        pet.startBehavior('headbonk');
         pet.showEmote('meow~ (apiVersion ' + apiVersion + ')', 1800);
       },
     });
@@ -129,6 +131,9 @@
     pet.mountConfigPanel(document.getElementById('httyc-config'), { expanded: true, showToybox: false, showTricks: false, showVisibleToggle: false });
     window.__httyc = pet;
 
+    document.getElementById('btn-coat').onclick = () => {
+      pet.setCoat(pet.getCoat() === 'obsidian' ? 'calico' : 'obsidian');
+    };
     document.getElementById('btn-theme').onclick = () => {
       const dark = document.documentElement.classList.toggle('dark');
       pet.setTheme(dark ? 'dark' : 'light');

@@ -4,17 +4,17 @@ export type HttycObjectKind = 'toy' | 'prop' | 'pointer' | 'care';
 
 export type HttycCareMode = 'instant' | 'objects';
 
+export type HttycCoat = 'calico' | 'obsidian';
+
 export interface HttycObjectPoint {
   x: number;
   y: number;
 }
 
-/**
- * Computes the true bottom floor Y coordinate in viewport pixels,
- * respecting any visible bottom navigation dock (e.g., #mobile-bottom-dock, #studio-mobile-dock)
- * so world objects and the cat land ON TOP of the bottom bar instead of falling behind it.
- */
-export function getViewportFloorBottom(): number {
+let cachedFloorBottom = 0;
+let floorListenersBound = false;
+
+function computeViewportFloorBottom(): number {
   const vh = typeof window !== 'undefined' ? window.innerHeight || 800 : 800;
   let clearance = 6;
   if (typeof document !== 'undefined') {
@@ -32,6 +32,26 @@ export function getViewportFloorBottom(): number {
     } catch {}
   }
   return Math.max(120, vh - clearance);
+}
+
+export function invalidateViewportFloorCache(): void {
+  cachedFloorBottom = 0;
+}
+
+/**
+ * Zero-reflow cached bottom floor Y coordinate in viewport pixels.
+ * Respects #mobile-bottom-dock / #studio-mobile-dock while avoiding forced layout inside 60fps rAF!
+ */
+export function getViewportFloorBottom(): number {
+  if (typeof window !== 'undefined' && !floorListenersBound) {
+    floorListenersBound = true;
+    window.addEventListener('resize', invalidateViewportFloorCache, { passive: true });
+    window.addEventListener('orientationchange', invalidateViewportFloorCache, { passive: true });
+  }
+  if (!cachedFloorBottom) {
+    cachedFloorBottom = computeViewportFloorBottom();
+  }
+  return cachedFloorBottom;
 }
 
 /**

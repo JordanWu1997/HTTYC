@@ -22,12 +22,12 @@ fs.mkdirSync(TMP_DIR, { recursive: true });
 fs.mkdirSync(SHEET_DIR, { recursive: true });
 
 const SHOWCASES = [
-  { id: '3d_turntable_calico', label: '3D Calico Turntable', theme: 'light', behavior: 'slow_blink', spin: true },
-  { id: '3d_turntable_obsidian', label: '3D Obsidian Turntable', theme: 'dark', behavior: 'blep', spin: true },
-  { id: '3d_zoomie', label: '3D 3AM Zoomies', theme: 'light', behavior: 'zoomie', yaw: 0.72 },
-  { id: '3d_show_beans', label: '3D Toe Beans', theme: 'light', behavior: 'show_beans', yaw: 0.12 },
-  { id: '3d_belly_trap', label: '3D Belly Roll', theme: 'dark', behavior: 'belly_trap', yaw: 0.25 },
-  { id: '3d_hind_scratch', label: '3D Ear Scratch', theme: 'light', behavior: 'hind_scratch', yaw: 0.35 },
+  { id: '3d_turntable_calico', label: '3D Calico Turntable', coat: 'calico', behavior: 'slow_blink', spin: true },
+  { id: '3d_turntable_obsidian', label: '3D Obsidian Turntable', coat: 'obsidian', behavior: 'blep', spin: true },
+  { id: '3d_zoomie', label: '3D 3AM Zoomies', coat: 'calico', behavior: 'zoomie', yaw: 0.72 },
+  { id: '3d_show_beans', label: '3D Toe Beans', coat: 'calico', behavior: 'show_beans', yaw: 0.12 },
+  { id: '3d_belly_trap', label: '3D Belly Roll', coat: 'obsidian', behavior: 'belly_trap', yaw: 0.25 },
+  { id: '3d_hind_scratch', label: '3D Ear Scratch', coat: 'calico', behavior: 'hind_scratch', yaw: 0.35 },
 ];
 
 const server = http.createServer((req, res) => {
@@ -47,11 +47,12 @@ const server = http.createServer((req, res) => {
   <script type="module">
     import { Noir3DRenderer } from '/httyc-3d.es.js';
     const host = document.getElementById('host');
-    const r = new Noir3DRenderer({ container: host, theme: 'light', width: 240, height: 200, interactiveOrbit: false });
+    const r = new Noir3DRenderer({ container: host, coat: 'calico', width: 240, height: 200, interactiveOrbit: false });
     window.__r3d = r;
-    window.setScene = (theme, behavior, yaw, pitch, t) => {
-      document.body.className = theme;
-      r.setTheme(theme);
+    window.setScene = (coat, behavior, yaw, pitch, t) => {
+      // Consistent light-mode studio backdrop for ALL 3D demos (decoupled from coat color!)
+      document.body.className = 'light';
+      r.setCoat(coat);
       r.setBehavior(behavior);
       r.setOrbit(yaw, pitch);
       r.renderFrame(t);
@@ -138,7 +139,7 @@ try {
       const pitch = sc.spin ? 0.18 : 0.16;
       const tSec = frac * 2.0;
       await send('Runtime.evaluate', {
-        expression: `window.setScene(${JSON.stringify(sc.theme)}, ${JSON.stringify(sc.behavior)}, ${yaw}, ${pitch}, ${tSec})`,
+        expression: `window.setScene(${JSON.stringify(sc.coat)}, ${JSON.stringify(sc.behavior)}, ${yaw}, ${pitch}, ${tSec})`,
       });
       await sleep(30);
       const { data } = await send('Page.captureScreenshot', { format: 'png' });

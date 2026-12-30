@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 export interface Noir3DOptions {
   container: HTMLElement;
+  coat?: 'calico' | 'obsidian';
+  /** @deprecated Use `coat` ('calico' | 'obsidian') instead — decoupled from page light/dark theme! */
   theme?: 'light' | 'dark';
   width?: number;
   height?: number;
@@ -147,7 +149,9 @@ export class Noir3DRenderer {
 
   constructor(opts: Noir3DOptions) {
     this.container = opts.container;
-    this.theme = opts.theme ?? (typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+    this.theme = opts.coat
+      ? (opts.coat === 'obsidian' ? 'dark' : 'light')
+      : (opts.theme ?? 'light');
 
     const w = opts.width || Math.max(220, this.container.clientWidth || 320);
     const h = opts.height || Math.max(190, this.container.clientHeight || 220);
@@ -637,6 +641,14 @@ export class Noir3DRenderer {
     };
     dom.addEventListener('pointerup', up);
     dom.addEventListener('pointercancel', up);
+  }
+
+  setCoat(coat: 'calico' | 'obsidian'): void {
+    this.setTheme(coat === 'obsidian' ? 'dark' : 'light');
+  }
+
+  getCoat(): 'calico' | 'obsidian' {
+    return this.theme === 'dark' ? 'obsidian' : 'calico';
   }
 
   setTheme(theme: 'light' | 'dark'): void {

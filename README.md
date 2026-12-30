@@ -3,14 +3,16 @@
 A standalone, framework-free **2.5D autonomous cat companion SDK** extracted from **Purrfolio** (*Noir*). HTTYC keeps all companion physics, pluggable world objects, and configuration UI cleanly separated from host websites while exposing a tiny versioned API (`apiVersion = 1`) and an optional OpenAI-compatible LLM client.
 
 ## Features
-- **Zero framework overhead:** Pure TypeScript + SVG + scoped CSS (`dist/httyc.es.js` + `dist/httyc.css`) that inherits host CSS theme variables (`--card`, `--surface`, `--line`, `--ink`, `--accent`, `--ok`) with warm defaults.
+- **Zero framework overhead & 60fps zero-reflow engine:** Pure TypeScript + SVG + scoped CSS (`dist/httyc.es.js` + `dist/httyc.css`) with zero per-frame layout reflows (`getBoundingClientRect` cached outside `rAF`), dirty-checked `translate3d` + CSS variable writes, and scoped surface scanning.
+- **Decoupled Coat vs. Website Theme:** Switch freely between **🧡 Calico** and **🖤 Obsidian** coats (`setCoat('calico' | 'obsidian')`) in both 2.5D and 3D independently of whether the host website is in Light or Dark mode!
 - **Real 2.5D physics on PC & Phone:** Fixed `60 Hz` timestep, downward gravity (`+1650 px/s²`), friction, momentum, ballistic jump reachability, swept landings on page cards, lines, buttons, and bottom navigation docks, plus real-DOM occlusion.
-- **Independent feline brain & optional Trace Mouse mode:** Continuous needs, personality traits, `156°` perception cone, procedural breathing/tail/slow-blinks, circadian phase drift, opt-in Web Audio purr/chirp/meow, and a toggleable **Trace Mouse (Cursor)** mode (`setCursorTrackEnabled`).
+- **Independent feline brain, Behavior Test Loop & Trace Mouse:** Continuous needs, personality traits, `156°` perception cone, procedural breathing/tail/slow-blinks, circadian phase drift, a **🧪 Test Loop** mode (`setTestMode(true)`) that pauses random motion switching to repeatedly test one behavior at a time, and a toggleable **Trace Mouse** mode (`setCursorTrackEnabled`).
+- **Interactive Kitty Talkback & Extensible Real Cat Audio (`meow.mp3`):** Built-in talkback textbox (`talkToCat(text)`) where Noir responds in text and performs matching actions/objects, paired with opt-in real cat voice playback (`assets/sounds/meow.mp3`, muted by default) and `registerSound(behavior, url)` for per-behavior custom audio clips.
 - **Two Care System Modes (`Instant` vs. `World Objects`):**
   - **Instant Mode:** Eat, drink, use litter, and nap immediately anywhere.
   - **World Objects Mode:** Places draggable, gravity-obeying **Food Bowl**, **Water / Milk Dish** (click to swap water↔milk & refill), **Litter Box**, and **Cat Bed** objects inside `#httyc-objects-layer` — Noir only eats, drinks, uses litter, and naps at the corresponding object regions.
 - **Draggable World Objects & Toys:** Self-contained **Paper Box**, **Yarn Ball**, **Catnip**, **Feather Wand**, and **Red Laser Pointer** (plus custom pluggable `HttycWorldObject` registration via `pet.objects.register(...)`).
-- **Mountable UI Panels:** `pet.mountPlaygroundArena(el)` (Free Page ↔ Mini Stage + World Objects & 40+ Realistic Behaviors tabs) and `pet.mountConfigPanel(el)` (Companion Profile, Care Mode, Trace Mouse, Roam, Sound, Size, Energy & Quick Care).
+- **Mountable UI Panels:** `pet.mountPlaygroundArena(el)` (Free Page ↔ Mini Stage, live `🎨 2.5D ↔ 🧊 3D` switcher, `🧪 Test Loop`, Kitty Talkback bar, World Objects & 58 Realistic Behaviors) and `pet.mountConfigPanel(el)` (Profile, Coat Color, Test Loop, Care Mode, Trace Mouse, Roam, `meow.mp3` Sound, Size, Energy & Quick Care).
 - **Guided pointing (`goTo`):** Walk/hop Noir beside any `Element` or `Range` with an optional non-blocking highlight ring and emote.
 - **Optional OpenAI-compatible client:** `HttycLlmClient` connects standalone/desktop HTTYC to any `/v1` endpoint (such as Purrfolio's optional, **disabled-by-default** read-only `/v1/*` gateway, Ollama, or llama.cpp).
 
@@ -41,6 +43,10 @@ pet.mountConfigPanel(document.getElementById('httyc-config'), {
   showTricks: false,
 });
 
+pet.setCoat('obsidian');       // decoupled from website light/dark theme!
+pet.setTestMode(true);         // loop selected behavior without random switching
+pet.talkToCat('slow blink');   // triggers behavior + sound + feline text reply
+pet.registerSound('hiss', '/sounds/hiss.mp3'); // extensible per-behavior audio
 pet.setCareMode('objects');
 pet.setCursorTrackEnabled(true);
 pet.toggleObject('paper_box', true);
@@ -55,12 +61,12 @@ pet.destroy();
 
 ## 🧊 Optional 3D Three.js Renderer (`httyc/3d`)
 
-Need true 3D orbital views? HTTYC ships an optional, lazy-loaded **Three.js WebGL 3D cat renderer** (`packages/renderer-3d/Noir3DRenderer.ts`, `dist/httyc-3d.es.js`) that shares all **58 behaviors**, procedural Calico/Obsidian coat textures, 3D pink toe beans, 5-segment articulated tail, and interactive 360° drag-to-orbit while keeping the core 2.5D SDK (`dist/httyc.es.js`) 100% zero-dependency.
+Need true 3D orbital views? HTTYC ships an optional, lazy-loaded **Three.js WebGL 3D cat renderer** (`packages/renderer-3d/Noir3DRenderer.ts`, `dist/httyc-3d.es.js`) that shares all **58 behaviors**, decoupled Calico/Obsidian procedural coat textures, 3D pink toe beans, 5-segment articulated tail, and interactive 360° drag-to-orbit while keeping the core 2.5D SDK (`dist/httyc.es.js`) 100% zero-dependency. All 3D demos below use the same warm light-mode studio backdrop as the 2.5D wardrobe.
 
 | 3D Showcase | 3D Showcase | 3D Showcase |
 | :---: | :---: | :---: |
-| ![3D Calico Turntable](./docs/gifs/3d_turntable_calico.gif)<br/>**3D Calico Turntable** (`slow_blink`)<br/><sub>360° orbital view with procedural Calico coat & floating 3D heart.</sub> | ![3D Obsidian Turntable](./docs/gifs/3d_turntable_obsidian.gif)<br/>**3D Obsidian Turntable** (`blep`)<br/><sub>Dark-mode velvety Obsidian coat with luminous amber eyes & blep.</sub> | ![3D 3AM Zoomies](./docs/gifs/3d_zoomie.gif)<br/>**3D 3AM Zoomies** (`zoomie`)<br/><sub>True 3D mid-air bounding 4-legged gallop & dynamic contact shadow.</sub> |
-| ![3D Toe Beans](./docs/gifs/3d_show_beans.gif)<br/>**3D Toe Beans** (`show_beans`)<br/><sub>Real 3D pink toe-bean pads raised on the same 4 articulated legs.</sub> | ![3D Belly Roll](./docs/gifs/3d_belly_trap.gif)<br/>**3D Belly Roll** (`belly_trap`)<br/><sub>Full 3D roll onto back showing all 4 pink-padded paws & happy eyes.</sub> | ![3D Ear Scratch](./docs/gifs/3d_hind_scratch.gif)<br/>**3D Ear Scratch** (`hind_scratch`)<br/><sub>Articulated 3D right hind leg fluttering behind the tilted ear.</sub> |
+| ![3D Calico Turntable](./docs/gifs/3d_turntable_calico.gif)<br/>**3D Calico Turntable** (`slow_blink`)<br/><sub>360° orbital view with procedural Calico coat & floating 3D heart.</sub> | ![3D Obsidian Turntable](./docs/gifs/3d_turntable_obsidian.gif)<br/>**3D Obsidian Turntable** (`blep`)<br/><sub>Sleek velvety Obsidian coat on light studio backdrop with luminous amber eyes & blep.</sub> | ![3D 3AM Zoomies](./docs/gifs/3d_zoomie.gif)<br/>**3D 3AM Zoomies** (`zoomie`)<br/><sub>True 3D mid-air bounding 4-legged gallop & dynamic contact shadow.</sub> |
+| ![3D Toe Beans](./docs/gifs/3d_show_beans.gif)<br/>**3D Toe Beans** (`show_beans`)<br/><sub>Real 3D pink toe-bean pads raised on the same 4 articulated legs.</sub> | ![3D Belly Roll](./docs/gifs/3d_belly_trap.gif)<br/>**3D Belly Roll** (`belly_trap`)<br/><sub>Obsidian coat full 3D roll onto back showing all 4 pink-padded paws & happy eyes.</sub> | ![3D Ear Scratch](./docs/gifs/3d_hind_scratch.gif)<br/>**3D Ear Scratch** (`hind_scratch`)<br/><sub>Articulated 3D right hind leg fluttering behind the tilted ear.</sub> |
 
 ```ts
 pet.mountPlaygroundArena(document.getElementById('httyc-arena'), {
@@ -114,9 +120,10 @@ Every 2.5D animation below uses volumetric fur gradients, neck ambient-occlusion
 | ![🧶 Graph Yarn](./docs/gifs/yarn_play.gif)<br/>**🧶 Graph Yarn** (`yarn_play`)<br/><sub>Playful chase and bat pose for yarn balls and knowledge-graph lines.</sub> |   |   |
 
 ## Acknowledgments & Inspiration
-- **[jchen790/HowToTrainYourCat](https://github.com/jchen790/HowToTrainYourCat)** — An earlier (2017) web-cat project sharing the playful *How To Train Your Cat* pun and the same joyful premise: letting anyone hang out with a virtual cat in the browser that walks around, lounges, and responds to commands while keeping a real cat's independent streak.
+- **[jchen790/HowToTrainYourCat](https://github.com/jchen790/HowToTrainYourCat)** — An earlier (2017) web-cat project sharing the playful *How To Train Your Cat* pun, the joyful premise of hanging out with an independent virtual cat in the browser, and the charming real `meow.mp3` audio asset bundled in HTTYC's extensible sound engine.
 - **[YCkao5888/doro_avatar](https://github.com/YCkao5888/doro_avatar)** — Architectural inspiration for cleanly separating a standalone, framework-free embeddable avatar companion SDK (`apiVersion` embed contract, character pack separation, and guided element pointing) from host web applications.
 
 ## Docs
+- [docs/ARCHITECTURE_AND_DECISIONS.md](./docs/ARCHITECTURE_AND_DECISIONS.md) — Architecture Decision Records, 60fps performance audit & anatomy log
 - [KITTY_AGENT.md](./KITTY_AGENT.md) — 2.5D physics & autonomy architecture
 - [docs/ROADMAP.md](./docs/ROADMAP.md) — Character packs, guided UX, and planned Linux Desktop Pet

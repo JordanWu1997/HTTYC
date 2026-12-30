@@ -179,3 +179,14 @@ test('HttycLlmClient sends Bearer token and parses streaming SSE', async () => {
   assert.equal(full, 'Purr!');
   assert.deepEqual(tokens, ['Purr', '!']);
 });
+
+test('Real meow.mp3 asset is bundled and SoundAndTactile supports per-behavior registration', async () => {
+  const { SoundAndTactile } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/sounds/meow.mp3')), 'assets/sounds/meow.mp3 exists');
+  assert.ok(fs.existsSync(path.join(ROOT, 'dist/sounds/meow.mp3')), 'dist/sounds/meow.mp3 built');
+  const st = new SoundAndTactile({ soundBaseUrl: '/sounds/httyc/' });
+  assert.equal(st.isEnabled(), false, 'Sounds must be muted by default');
+  assert.ok(st.listRegisteredSounds().includes('meow'));
+  st.registerSound('hiss', '/sounds/httyc/hiss.mp3');
+  assert.ok(st.listRegisteredSounds().includes('hiss'));
+});

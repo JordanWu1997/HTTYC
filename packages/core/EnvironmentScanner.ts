@@ -25,7 +25,6 @@ const SURFACE_SELECTORS = [
   'main .btn-secondary',
   'main .tool-btn',
   'main .pill-filter',
-  'main button',
   '#studio-flat-tabs button',
   'figure',
   'main img',
@@ -93,7 +92,7 @@ export class EnvironmentScanner {
         this.mutationObs = new MutationObserver((mutations) => {
           for (const m of mutations) {
             const target = m.target as HTMLElement | null;
-            if (target?.closest?.('#floating-agent-root')) continue;
+            if (target?.closest?.('#floating-agent-root, #httyc-objects-layer, #fa-window, .httyc-pg-card, .httyc-cfg-root')) continue;
             if (m.addedNodes && m.addedNodes.length > 0) {
               this.dirty = true;
               this.recentPoiTs = performance.now();
@@ -110,10 +109,10 @@ export class EnvironmentScanner {
     this.dirty = true;
   }
 
-  /** Fast read of current surfaces, refreshing at most once every 280ms unless forced */
+  /** Zero-thrash cached surface read (refreshes at most once every 1100ms unless forced) */
   getSurfaces(force = false): PlaygroundSurface[] {
     const now = typeof performance !== 'undefined' ? performance.now() : 0;
-    if (!force && !this.dirty && now - this.lastScanTs < 420) {
+    if (!force && (!this.dirty || now - this.lastScanTs < 1100)) {
       return this.surfaces;
     }
     this.lastScanTs = now;
@@ -212,8 +211,8 @@ export class EnvironmentScanner {
     let idx = 0;
 
     candidates.forEach((el) => {
-      if (out.length >= 42) return;
-      if (el.closest('#floating-agent-root, #command-palette, #quick-spark-modal, #inline-edit-banner')) return;
+      if (out.length >= 34) return;
+      if (el.closest('#floating-agent-root, #httyc-objects-layer, #command-palette, #quick-spark-modal, #inline-edit-banner, .httyc-pg-panel, .httyc-cfg-body')) return;
 
       const r = el.getBoundingClientRect();
       const tag = el.tagName.toLowerCase();

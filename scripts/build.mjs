@@ -40,6 +40,16 @@ if (fs.existsSync(path.join(ROOT, 'node_modules/three'))) {
   });
 }
 
+// Copy audio assets (real meow.mp3 from jchen790/HowToTrainYourCat + future per-behavior clips)
+const soundsSrc = path.join(ROOT, 'assets/sounds');
+const soundsDst = path.join(DIST, 'sounds');
+if (fs.existsSync(soundsSrc)) {
+  fs.mkdirSync(soundsDst, { recursive: true });
+  for (const fn of fs.readdirSync(soundsSrc)) {
+    fs.copyFileSync(path.join(soundsSrc, fn), path.join(soundsDst, fn));
+  }
+}
+
 // Combine standalone 2D sprite/physics CSS + framework-free UI & objects layer CSS
 const combinedCss =
   fs.readFileSync(path.join(ROOT, 'packages/renderer-2d/httyc.css'), 'utf8') +
@@ -51,6 +61,20 @@ const dts = `// HTTYC (How To Train Your Cat) — Public TypeScript Declarations
 export declare const apiVersion: 1;
 export type HttycMood = 'idle' | 'thinking' | 'speaking' | 'working' | 'happy' | 'alert' | 'guiding';
 export type HttycCareMode = 'instant' | 'objects';
+export type HttycCoat = 'calico' | 'obsidian';
+export interface HttycSoundSpec {
+  url: string;
+  volume?: number;
+  playbackRate?: number;
+  maxDurationMs?: number;
+}
+export interface HttycFeedbackEntry {
+  id: number;
+  from: 'cat' | 'user';
+  text: string;
+  behavior?: string;
+  ts: number;
+}
 export interface HttycWorldObject {
   readonly id: string;
   readonly domId: string;
@@ -116,6 +140,9 @@ export interface HttycMountOptions {
   narrate?: (text: string, mood?: HttycMood) => void;
   onActivate?: () => void;
   storagePrefix?: string;
+  soundBaseUrl?: string;
+  soundMap?: Record<string, string | HttycSoundSpec>;
+  defaultCoat?: HttycCoat;
 }
 export interface HttycGoToOptions {
   mark?: boolean;
@@ -128,6 +155,16 @@ export interface HttycHandle {
   readonly objects: ObjectRegistry;
   getName(): string;
   setName(name: string): void;
+  getCoat(): HttycCoat;
+  setCoat(coat: HttycCoat): void;
+  isTestMode(): boolean;
+  setTestMode(on: boolean): void;
+  getTestBehavior(): string;
+  talkToCat(text: string): string;
+  getFeedbackLog(): HttycFeedbackEntry[];
+  getLastFeedback(): string;
+  registerSound(cueOrBehavior: string, spec: string | HttycSoundSpec): void;
+  playSound(cueOrBehavior?: string, force?: boolean): boolean;
   getCareMode(): HttycCareMode;
   setCareMode(mode: HttycCareMode): void;
   isCursorTrackEnabled(): boolean;
@@ -158,7 +195,7 @@ export interface HttycHandle {
   setMood(mood: HttycMood): void;
   goTo(target: Element | Range | null, goOpts?: HttycGoToOptions): Promise<boolean>;
   onWindowStateChange(open: boolean): void;
-  getState(): { behavior: string; energy: number; x: number; y: number; roam: boolean; laser: boolean };
+  getState(): { behavior: string; energy: number; x: number; y: number; roam: boolean; laser: boolean; coat: HttycCoat; testMode: boolean };
   destroy(): void;
 }
 export declare function mountHttyc(opts?: HttycMountOptions): HttycHandle;

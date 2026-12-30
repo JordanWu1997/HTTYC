@@ -1,5 +1,5 @@
 import type { ObjectRegistry } from '../objects/ObjectRegistry';
-import type { HttycCareMode } from '../objects/types';
+import type { HttycCareMode, HttycCoat } from '../objects/types';
 import { BEHAVIOR_GROUPS } from './behaviors';
 
 export interface ConfigPanelOptions {
@@ -13,6 +13,10 @@ export interface ConfigPanelController {
   readonly objects: ObjectRegistry;
   getName(): string;
   setName(name: string): void;
+  getCoat(): HttycCoat;
+  setCoat(coat: HttycCoat): void;
+  isTestMode(): boolean;
+  setTestMode(on: boolean): void;
   getCareMode(): HttycCareMode;
   setCareMode(mode: HttycCareMode): void;
   isCursorTrackEnabled(): boolean;
@@ -23,6 +27,7 @@ export interface ConfigPanelController {
   toggleRoam(): void;
   isSoundEnabled(): boolean;
   toggleSound(): void;
+  playMeowTest(): void;
   getSizeLabel(): string;
   stepSize(delta: -1 | 1): void;
   getEnergy(): number;
@@ -96,6 +101,28 @@ export function mountConfigPanel(
 
         <div class="httyc-cfg-kv httyc-cfg-kv-wide">
           <div class="httyc-cfg-kv-text">
+            <div class="httyc-cfg-label">Coat Color (Decoupled from Theme)</div>
+            <div data-httyc-coat-desc class="httyc-cfg-hint">Choose Calico or Obsidian coat independently of website light/dark mode.</div>
+          </div>
+          <div class="httyc-cfg-seg" role="group" aria-label="Coat Color">
+            <button type="button" data-httyc-coat="calico" aria-pressed="true">🧡 Calico</button>
+            <button type="button" data-httyc-coat="obsidian" aria-pressed="false">🖤 Obsidian</button>
+          </div>
+        </div>
+
+        <div class="httyc-cfg-kv httyc-cfg-kv-wide">
+          <div class="httyc-cfg-kv-text">
+            <div class="httyc-cfg-label">Behavior Test Loop</div>
+            <div data-httyc-test-desc class="httyc-cfg-hint">Auto: roams freely. Loop One: stops random switching &amp; repeats your chosen behavior.</div>
+          </div>
+          <div class="httyc-cfg-seg" role="group" aria-label="Behavior Test Loop">
+            <button type="button" data-httyc-test-mode="off" aria-pressed="true">🎲 Auto</button>
+            <button type="button" data-httyc-test-mode="on" aria-pressed="false">🧪 Loop One</button>
+          </div>
+        </div>
+
+        <div class="httyc-cfg-kv httyc-cfg-kv-wide">
+          <div class="httyc-cfg-kv-text">
             <div class="httyc-cfg-label">Care System Mode</div>
             <div data-httyc-care-mode-desc class="httyc-cfg-hint">Instant: eat, drink, litter &amp; nap anywhere.</div>
           </div>
@@ -130,8 +157,11 @@ export function mountConfigPanel(
             <button type="button"${idAttr('fa-roam-toggle')} data-httyc-roam-toggle class="httyc-cfg-btn">🐾 ON</button>
           </div>
           <div class="httyc-cfg-kv">
-            <span class="httyc-cfg-label">Soft Cat Sounds</span>
-            <button type="button"${idAttr('fa-sound-toggle')} data-httyc-sound-toggle class="httyc-cfg-btn" aria-pressed="false">🔇 OFF</button>
+            <span class="httyc-cfg-label">Cat Sounds (meow.mp3)</span>
+            <div style="display:inline-flex;gap:0.35rem;align-items:center;">
+              <button type="button"${idAttr('fa-sound-toggle')} data-httyc-sound-toggle class="httyc-cfg-btn" aria-pressed="false">🔇 OFF</button>
+              <button type="button" data-httyc-sound-test class="httyc-cfg-btn" title="Play meow.mp3">🔊 Meow</button>
+            </div>
           </div>
           <div class="httyc-cfg-kv">
             <span class="httyc-cfg-label">Kitty Size</span>
@@ -202,14 +232,29 @@ export function mountConfigPanel(
 
   const roamBtn = root.querySelector?.<HTMLButtonElement>('[data-httyc-roam-toggle]');
   const soundBtn = root.querySelector?.<HTMLButtonElement>('[data-httyc-sound-toggle]');
+  const soundTestBtn = root.querySelector?.<HTMLButtonElement>('[data-httyc-sound-test]');
   const sizeLbl = root.querySelector?.<HTMLElement>('[data-httyc-size-lbl]');
   const energyVal = root.querySelector?.<HTMLElement>('[data-httyc-energy-val]');
   const energyBar = root.querySelector?.<HTMLElement>('[data-httyc-energy-bar]');
   const careModeDesc = root.querySelector?.<HTMLElement>('[data-httyc-care-mode-desc]');
   const cursorDesc = root.querySelector?.<HTMLElement>('[data-httyc-cursor-desc]');
   const careActionNote = root.querySelector?.<HTMLElement>('[data-httyc-care-action-note]');
+  const coatBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-httyc-coat]') || []);
+  const testModeBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-httyc-test-mode]') || []);
   const careModeBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-httyc-care-mode]') || []);
   const cursorModeBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-httyc-cursor-mode]') || []);
+
+  coatBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      ctrl.setCoat(b.dataset?.httycCoat === 'obsidian' ? 'obsidian' : 'calico');
+    });
+  });
+
+  testModeBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      ctrl.setTestMode(b.dataset?.httycTestMode === 'on');
+    });
+  });
 
   careModeBtns.forEach((b) => {
     b.addEventListener('click', () => {
@@ -226,6 +271,7 @@ export function mountConfigPanel(
 
   roamBtn?.addEventListener('click', () => ctrl.toggleRoam());
   soundBtn?.addEventListener('click', () => ctrl.toggleSound());
+  soundTestBtn?.addEventListener('click', () => ctrl.playMeowTest());
   Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-httyc-size]') || []).forEach((b) => {
     b.addEventListener('click', () => ctrl.stepSize(Number(b.dataset?.httycSize) < 0 ? -1 : 1));
   });
@@ -245,10 +291,22 @@ export function mountConfigPanel(
 
   const sync = () => {
     const nm = ctrl.getName();
+    const coat = ctrl.getCoat();
+    const testOn = ctrl.isTestMode();
     const careMode = ctrl.getCareMode();
     const cursorOn = ctrl.isCursorTrackEnabled();
     Array.from(root.querySelectorAll?.<HTMLElement>('[data-httyc-name-lbl]') || []).forEach((el) => {
       el.textContent = nm;
+    });
+    coatBtns.forEach((b) => {
+      const active = b.dataset?.httycCoat === coat;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    testModeBtns.forEach((b) => {
+      const active = (b.dataset?.httycTestMode === 'on') === testOn;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
     });
     careModeBtns.forEach((b) => {
       const active = b.dataset?.httycCareMode === careMode;

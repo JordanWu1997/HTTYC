@@ -10,9 +10,9 @@ import { KittyBrain } from '../../packages/core/NeedsAndPersonality';
 import { PerceptionSystem } from '../../packages/core/PerceptionSystem';
 import { BodyLanguageController, type NoirEventType } from '../../packages/core/BodyLanguage';
 import { LivingEnvironment } from '../../packages/core/LivingEnvironment';
-import { SoundAndTactile } from '../../packages/core/SoundAndTactile';
+import { SoundAndTactile, type HttycSoundSpec } from '../../packages/core/SoundAndTactile';
 import { createDefaultObjectRegistry, ObjectRegistry } from '../../packages/objects/ObjectRegistry';
-import type { HttycCareMode } from '../../packages/objects/types';
+import { invalidateViewportFloorCache, type HttycCareMode, type HttycCoat } from '../../packages/objects/types';
 import { mountCareDockPanel } from '../../packages/ui/CareDockPanel';
 import { mountTrickBarPanel } from '../../packages/ui/TrickBarPanel';
 import { mountConfigPanel, type ConfigPanelOptions } from '../../packages/ui/ConfigPanel';
@@ -23,6 +23,14 @@ import { injectHttycDom } from '../../packages/renderer-2d/spriteTemplate';
 export const apiVersion = 1 as const;
 
 export type HttycMood = 'idle' | 'thinking' | 'speaking' | 'working' | 'happy' | 'alert' | 'guiding';
+
+export interface HttycFeedbackEntry {
+  id: number;
+  from: 'cat' | 'user';
+  text: string;
+  behavior?: string;
+  ts: number;
+}
 
 export interface HttycMountOptions {
   rootEl?: HTMLElement | null;
@@ -46,6 +54,12 @@ export interface HttycMountOptions {
   narrate?: (text: string, mood?: HttycMood) => void;
   onActivate?: () => void;
   storagePrefix?: string;
+  /** Base URL for audio files (defaults to '/sounds/httyc/'). */
+  soundBaseUrl?: string;
+  /** Optional custom per-behavior or per-cue audio clips. */
+  soundMap?: Record<string, string | HttycSoundSpec>;
+  /** Initial coat color, independent of website light/dark theme ('calico' | 'obsidian'). */
+  defaultCoat?: HttycCoat;
 }
 
 export interface HttycGoToOptions {
@@ -60,6 +74,16 @@ export interface HttycHandle {
   readonly objects: ObjectRegistry;
   getName(): string;
   setName(name: string): void;
+  getCoat(): HttycCoat;
+  setCoat(coat: HttycCoat): void;
+  isTestMode(): boolean;
+  setTestMode(on: boolean): void;
+  getTestBehavior(): string;
+  talkToCat(text: string): string;
+  getFeedbackLog(): HttycFeedbackEntry[];
+  getLastFeedback(): string;
+  registerSound(cueOrBehavior: string, spec: string | HttycSoundSpec): void;
+  playSound(cueOrBehavior?: string, force?: boolean): boolean;
   getCareMode(): HttycCareMode;
   setCareMode(mode: HttycCareMode): void;
   isCursorTrackEnabled(): boolean;
@@ -90,7 +114,7 @@ export interface HttycHandle {
   setMood(mood: HttycMood): void;
   goTo(target: Element | Range | null, goOpts?: HttycGoToOptions): Promise<boolean>;
   onWindowStateChange(open: boolean): void;
-  getState(): { behavior: string; energy: number; x: number; y: number; roam: boolean; laser: boolean };
+  getState(): { behavior: string; energy: number; x: number; y: number; roam: boolean; laser: boolean; coat: HttycCoat; testMode: boolean };
   destroy(): void;
 }
 
@@ -138,23 +162,88 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const ROAM_KEY = opts.storagePrefix ? `${opts.storagePrefix}_roam_v1` : 'nyx_cat_roam_v1';
   const CARE_MODE_KEY = opts.storagePrefix ? `${opts.storagePrefix}_care_mode_v1` : 'httyc_care_mode_v1';
   const CURSOR_TRACK_KEY = opts.storagePrefix ? `${opts.storagePrefix}_cursor_track_v1` : 'httyc_cursor_track_v1';
+  const COAT_KEY = opts.storagePrefix ? `${opts.storagePrefix}_coat_v1` : 'httyc_coat_v1';
+  const TEST_MODE_KEY = opts.storagePrefix ? `${opts.storagePrefix}_test_mode_v1` : 'httyc_test_mode_v1';
+
   let catNameState = 'Noir';
   try {
     const savedName = (localStorage.getItem(CAT_NAME_KEY) || '').trim();
     if (savedName) catNameState = savedName.slice(0, 18);
   } catch {}
+
+  let coatState: HttycCoat = opts.defaultCoat === 'obsidian' ? 'obsidian' : 'calico';
+  try {
+    const savedCoat = localStorage.getItem(COAT_KEY);
+    if (savedCoat === 'calico' || savedCoat === 'obsidian') coatState = savedCoat;
+  } catch {}
+
+  let testMode = false;
+  try {
+    if (localStorage.getItem(TEST_MODE_KEY) === '1') testMode = true;
+  } catch {}
+  let testBehavior: CatBehavior = 'blep';
+
+  // Kitty Talkback / Feedback Log (live emote feed + interactive text responses)
+  const feedbackLog: HttycFeedbackEntry[] = [];
+  let feedbackSeq = 0;
+  let lastEmoteLogText = '';
+  let lastEmoteLogTs = 0;
+
+  function pushFeedback(from: 'cat' | 'user', text: string, act?: string) {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    feedbackLog.push({ id: ++feedbackSeq, from, text: clean, behavior: act, ts: Date.now() });
+    if (feedbackLog.length > 24) feedbackLog.shift();
+    notifyUi();
+  }
+
   function setCatName(next: string) {
     const clean = (next || '').trim().slice(0, 18) || 'Noir';
     catNameState = clean;
     try { localStorage.setItem(CAT_NAME_KEY, clean); } catch {}
     if (launcher) launcher.setAttribute('aria-label', `Open ${clean} AI Hub (Ask, Search, Actions & AI CRUD)`);
     window.dispatchEvent(new CustomEvent('httyc:name-changed', { detail: { name: clean } }));
-    notifyUi();
+    pushFeedback('cat', `🏷️ Meow! You can call me ${clean} now~`);
   }
 
   const launcher = document.getElementById('fa-launcher') as HTMLElement | null;
   const emoteEl = document.getElementById('fa-emote') as HTMLElement | null;
   let stageArenaEl = opts.stageArenaEl ?? document.getElementById('fa-stage-arena');
+
+  function applyCoatAttr() {
+    rootEl?.setAttribute?.('data-httyc-coat', coatState);
+    launcher?.setAttribute?.('data-httyc-coat', coatState);
+  }
+  applyCoatAttr();
+
+  function setCoat(next: HttycCoat) {
+    coatState = next === 'obsidian' ? 'obsidian' : 'calico';
+    try { localStorage.setItem(COAT_KEY, coatState); } catch {}
+    applyCoatAttr();
+    window.dispatchEvent(new CustomEvent('httyc:coat-changed', { detail: { coat: coatState } }));
+    const msg = coatState === 'obsidian'
+      ? '🖤 *fluffs sleek Obsidian coat~* (independent of page theme!)'
+      : '🧡 *fluffs warm Calico coat~* (independent of page theme!)';
+    showEmote(coatState === 'obsidian' ? '🖤 Obsidian coat!' : '🧡 Calico coat!', 1800);
+    pushFeedback('cat', msg);
+  }
+
+  function setTestMode(on: boolean) {
+    testMode = Boolean(on);
+    try { localStorage.setItem(TEST_MODE_KEY, testMode ? '1' : '0'); } catch {}
+    if (testMode) {
+      if (behavior && behavior !== 'idle' && behavior !== 'walk' && behavior !== 'go_station') {
+        testBehavior = behavior;
+      }
+      showEmote(`🧪 Test Loop: ${testBehavior}`, 2000);
+      pushFeedback('cat', `🧪 Test Loop ON — repeating "${testBehavior}" continuously (random motion paused).`, testBehavior);
+      startBehavior(testBehavior, true);
+    } else {
+      showEmote('🎲 Auto behavior ON!', 1800);
+      pushFeedback('cat', '🎲 Auto behavior resumed — I will roam and pick motions naturally again!');
+    }
+    notifyUi();
+  }
   const dockedCatEl = opts.dockedCatEl ?? document.getElementById('fa-docked-cat');
   const sizeDownBtn = opts.sizeDownBtn ?? (document.getElementById('fa-size-down') as HTMLButtonElement | null);
   const sizeUpBtn = opts.sizeUpBtn ?? (document.getElementById('fa-size-up') as HTMLButtonElement | null);
@@ -260,24 +349,40 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     renderCatPosition(1);
   }
 
-  function getArenaRect(): DOMRect | null {
-    if (!isChatArenaActive() || !stageArenaEl) return null;
+  let cachedDockClearance = 8;
+  function refreshDockClearance() {
+    let clearance = 8;
+    try {
+      const dock = document.getElementById('mobile-bottom-dock') || document.getElementById('studio-mobile-dock');
+      if (dock && !dock.classList.contains('hidden')) {
+        const rect = typeof dock.getBoundingClientRect === 'function' ? dock.getBoundingClientRect() : null;
+        if (rect && rect.height > 20) clearance = Math.round(rect.height + 10);
+      }
+    } catch {}
+    cachedDockClearance = clearance;
+  }
+  refreshDockClearance();
+
+  let cachedArenaRect: DOMRect | null = null;
+  let cachedArenaRectTs = 0;
+
+  function getArenaRect(force = false): DOMRect | null {
+    if (!isChatArenaActive() || !stageArenaEl) {
+      cachedArenaRect = null;
+      return null;
+    }
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!force && cachedArenaRect && now - cachedArenaRectTs < 240) return cachedArenaRect;
     const r = stageArenaEl.getBoundingClientRect();
-    return r && r.width > 40 && r.height > 40 ? r : null;
+    cachedArenaRect = r && r.width > 40 && r.height > 40 ? r : null;
+    cachedArenaRectTs = now;
+    return cachedArenaRect;
   }
 
   function floorY() {
     const ar = getArenaRect();
     if (ar) return Math.max(ar.top + 4, ar.bottom - catH - 4);
-    let dockClearance = 8;
-    try {
-      const dock = document.getElementById('mobile-bottom-dock') || document.getElementById('studio-mobile-dock');
-      if (dock && !dock.classList.contains('hidden')) {
-        const rect = typeof dock.getBoundingClientRect === 'function' ? dock.getBoundingClientRect() : null;
-        if (rect && rect.height > 20) dockClearance = Math.round(rect.height + 10);
-      }
-    } catch {}
-    return Math.max(72, window.innerHeight - catH - dockClearance);
+    return Math.max(72, window.innerHeight - catH - cachedDockClearance);
   }
 
   function catBounds() {
@@ -319,7 +424,10 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     spawnKnockedCup: (x: number, y: number, dirX: number) => { cupObj.spawn(x, y, dirX); objectRegistry.emit(); },
     step: (_dt: number, _surfaces: PlaygroundSurface[]) => {},
   };
-  const soundTactile = new SoundAndTactile();
+  const soundTactile = new SoundAndTactile({
+    soundBaseUrl: opts.soundBaseUrl,
+    soundMap: opts.soundMap,
+  });
   let lastAttentionTickTs = 0;
   let lastUserActivityTs = performance.now();
   let userIdleNotified = false;
@@ -991,12 +1099,19 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   }
 
   function showEmote(text: string, durationMs = 1900) {
-    if (!emoteEl) return;
-    emoteEl.textContent = text;
-    emoteEl.classList.remove('is-visible');
-    requestAnimationFrame(() => emoteEl.classList.add('is-visible'));
-    if (emoteTimer) window.clearTimeout(emoteTimer);
-    emoteTimer = window.setTimeout(() => emoteEl.classList.remove('is-visible'), durationMs);
+    if (emoteEl) {
+      emoteEl.textContent = text;
+      emoteEl.classList.remove('is-visible');
+      requestAnimationFrame(() => emoteEl.classList.add('is-visible'));
+      if (emoteTimer) window.clearTimeout(emoteTimer);
+      emoteTimer = window.setTimeout(() => emoteEl.classList.remove('is-visible'), durationMs);
+    }
+    const now = performance.now();
+    if (text && (text !== lastEmoteLogText || now - lastEmoteLogTs > 3200)) {
+      lastEmoteLogText = text;
+      lastEmoteLogTs = now;
+      pushFeedback('cat', text, behavior);
+    }
   }
 
   function triggerLandSquash() {
@@ -1143,23 +1258,46 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     syncEnergyUI(true);
   }
 
-  // Pure GPU Transform + 2.5D Height-Responsive Contact Shadow — ZERO layout reflow per frame!
-  function renderCatPosition(alpha = 1) {
+  // Pure GPU Transform + 2.5D Height-Responsive Contact Shadow — ZERO layout reflow & dirty-checked!
+  let lastTransformStr = '';
+  let lastShadowScaleStr = '';
+  let lastShadowOpacityStr = '';
+  let lastBreathStr = '';
+  let lastTailStr = '';
+  let lastEarStr = '';
+  let lastBlinkFlag = false;
+  let secondaryMotionAccum = 0;
+
+  function renderCatPosition(alpha = 1, cachedSurfaces?: Ledge[]) {
     if (!launcher) return;
     const b = catBounds();
     catX = Math.max(b.minX, Math.min(b.maxX, catX));
     catY = Math.max(b.minY, Math.min(b.maxY, catY));
     body.x = catX;
     body.y = catY;
-    const renderX = body.prevX + (body.x - body.prevX) * alpha;
-    const renderY = body.prevY + (body.y - body.prevY) * alpha;
-    launcher.style.transform = `translate3d(${Math.round(renderX)}px, ${Math.round(renderY)}px, 0)`;
+    const renderX = Math.round(body.prevX + (body.x - body.prevX) * alpha);
+    const renderY = Math.round(body.prevY + (body.y - body.prevY) * alpha);
+    const tf = `translate3d(${renderX}px, ${renderY}px, 0)`;
+    if (tf !== lastTransformStr) {
+      lastTransformStr = tf;
+      launcher.style.transform = tf;
+    }
 
-    const hAbove = kittyPhysics.heightAboveGround(body, b.maxY, refreshLedges(false));
-    const shadowScale = Math.max(0.32, 1 - hAbove / 360);
-    const shadowOpacity = hAbove > 240 ? 0.04 : Math.max(0.05, 0.26 * (1 - hAbove / 280));
-    launcher.style.setProperty('--shadow-scale', shadowScale.toFixed(2));
-    launcher.style.setProperty('--shadow-opacity', shadowOpacity.toFixed(2));
+    let shadowScale = '1.00';
+    let shadowOpacity = '0.26';
+    if (!onGround) {
+      const hAbove = kittyPhysics.heightAboveGround(body, b.maxY, cachedSurfaces ?? refreshLedges(false));
+      shadowScale = Math.max(0.32, 1 - hAbove / 360).toFixed(2);
+      shadowOpacity = (hAbove > 240 ? 0.04 : Math.max(0.05, 0.26 * (1 - hAbove / 280))).toFixed(2);
+    }
+    if (shadowScale !== lastShadowScaleStr) {
+      lastShadowScaleStr = shadowScale;
+      launcher.style.setProperty('--shadow-scale', shadowScale);
+    }
+    if (shadowOpacity !== lastShadowOpacityStr) {
+      lastShadowOpacityStr = shadowOpacity;
+      launcher.style.setProperty('--shadow-opacity', shadowOpacity);
+    }
   }
 
   function currentHorizontalRange() {
@@ -1336,8 +1474,11 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     body.y = catY;
   }
 
-  function startBehavior(next: CatBehavior) {
+  function startBehavior(next: CatBehavior, fromAuto = false) {
     if (!launcher) return;
+    if (!fromAuto && next !== 'idle' && next !== 'jump_prepare' && next !== 'go_station') {
+      testBehavior = next;
+    }
     launcher.classList.remove('cat-head-tilt', 'cat-curious', 'cat-flip');
     setCatTilt(0);
     isHappy = false;
@@ -1996,6 +2137,12 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   }
 
   function chooseNextState() {
+    // Behavior Test Loop Mode: continuously repeat the user-selected behavior with zero random switching!
+    if (testMode) {
+      startBehavior(testBehavior || 'blep', true);
+      return;
+    }
+
     // Laser pointer takes top priority!
     if (laserActive) {
       startBehavior('chase_laser');
@@ -2112,11 +2259,11 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     lastScrollTs = now;
     const speedPxPerSec = (dy / dtMs) * 1000;
     // #20 Scroll Ride reaction when user scrolls super fast while Noir is perched!
-    if (speedPxPerSec > 2600 && activeLedge && onGround && !_isWindowOpen() && !isDragging && behavior !== 'scroll_ride') {
-      startBehavior('scroll_ride');
-    } else if (readingBuddyOn && onGround && !_isWindowOpen() && !isDragging && dy > 240 && Math.random() < 0.35) {
+    if (!testMode && speedPxPerSec > 2600 && activeLedge && onGround && !_isWindowOpen() && !isDragging && behavior !== 'scroll_ride') {
+      startBehavior('scroll_ride', true);
+    } else if (!testMode && readingBuddyOn && onGround && !_isWindowOpen() && !isDragging && dy > 240 && Math.random() < 0.35) {
       // #24 Follow-The-Reader: gently hop onto a newly visible card as user reads!
-      startBehavior('jump_ledge');
+      startBehavior('jump_ledge', true);
     }
   }, { passive: true });
 
@@ -2217,7 +2364,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       aimHeadAt(mouseX, mouseY, behavior === 'predator_stare' || behavior === 'sprint_attack' || behavior === 'chase_mouse');
     }
 
-    if (!roamEnabled || isHovered || isDragging || !onGround || energy < 18) return;
+    if (!roamEnabled || testMode || isHovered || isDragging || !onGround || energy < 18) return;
     if (!sensed.inVisionCone && !sensed.behindButAudible) return;
     if (
       behavior === 'climb' ||
@@ -2331,12 +2478,15 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     }
 
     const b = catBounds();
-    const surfaces = refreshLedges(false);
     const isClimbingAscend = behavior === 'climb' && climbPhase === 'ascend';
+    const hasActiveObjects = objectRegistry.list().some((o) => o.isActive());
+    const needsSurfaces = !onGround || Math.abs(vx) > 2 || hasActiveObjects || behavior === 'climb' || behavior === 'yarn_play';
+    const surfaces = needsSurfaces ? refreshLedges(false) : [];
 
-    // Step Phase 3 interactive Yarn Ball & Playground Props under the same downward gravity!
-    objectRegistry.stepAll(dt, surfaces);
-    propsSim.step(dt, surfaces);
+    // Step interactive World Objects ONLY when at least one object is active!
+    if (hasActiveObjects) {
+      objectRegistry.stepAll(dt, surfaces);
+    }
     yarnToyBatCooldown = Math.max(0, yarnToyBatCooldown - dt);
 
     // Compute desired horizontal velocity for momentum-preserving ground steering
@@ -2482,7 +2632,12 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         } else if (behavior === 'hop_down' && careTargetGoal) {
           startBehavior('go_station');
         } else if (behavior === 'jump_ledge' || behavior === 'hop_down' || behavior === 'pounce' || behavior === 'startle' || behavior === 'sneeze' || behavior === 'jump_cursor_try' || behavior === 'jump_cursor_catch') {
-          behavior = 'idle'; stateTimer = 1.3; applyCatClasses();
+          if (testMode) {
+            stateTimer = 0.45;
+            applyCatClasses();
+          } else {
+            behavior = 'idle'; stateTimer = 1.3; applyCatClasses();
+          }
         }
       }
 
@@ -2492,26 +2647,47 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           stampPawPrint(Math.sign(vx), 0);
         }
       }
-      renderCatPosition(renderAlpha);
+      renderCatPosition(renderAlpha, surfaces);
 
-      // Phase 2: Procedural Secondary Motion (Breathing, Physics Tail Counterbalance, Ear Swivels & Blinks!)
-      body.facingLeft = Boolean(launcher?.classList.contains('cat-facing-left'));
-      const bl = bodyLang.step(dt, body, kittyBrain.needs, behavior, isHovered);
-      if (launcher) {
-        launcher.style.setProperty('--breath-scale', bl.breathScale.toFixed(4));
-        launcher.style.setProperty('--tail-angle', `${bl.tailAngleDeg.toFixed(1)}deg`);
-        launcher.style.setProperty('--ear-rot', `${bl.earAngleDeg.toFixed(1)}deg`);
-        launcher.classList.toggle('cat-blinking', bl.eyesClosed && behavior !== 'nap');
+      // Phase 2: Procedural Secondary Motion (throttled to ~30Hz & dirty-checked to prevent style recalc storms!)
+      secondaryMotionAccum += dt;
+      if (secondaryMotionAccum >= 0.032) {
+        const secDt = secondaryMotionAccum;
+        secondaryMotionAccum = 0;
+        body.facingLeft = Boolean(launcher?.classList.contains('cat-facing-left'));
+        const bl = bodyLang.step(secDt, body, kittyBrain.needs, behavior, isHovered);
+        if (launcher) {
+          const breathStr = bl.breathScale.toFixed(3);
+          const tailStr = `${bl.tailAngleDeg.toFixed(1)}deg`;
+          const earStr = `${bl.earAngleDeg.toFixed(1)}deg`;
+          const blinkFlag = bl.eyesClosed && behavior !== 'nap';
+          if (breathStr !== lastBreathStr) {
+            lastBreathStr = breathStr;
+            launcher.style.setProperty('--breath-scale', breathStr);
+          }
+          if (tailStr !== lastTailStr) {
+            lastTailStr = tailStr;
+            launcher.style.setProperty('--tail-angle', tailStr);
+          }
+          if (earStr !== lastEarStr) {
+            lastEarStr = earStr;
+            launcher.style.setProperty('--ear-rot', earStr);
+          }
+          if (blinkFlag !== lastBlinkFlag) {
+            lastBlinkFlag = blinkFlag;
+            launcher.classList.toggle('cat-blinking', blinkFlag);
+          }
+        }
       }
 
       // Phase 2: Low-Frequency (~4Hz) Feline Perception & Attention Gaze on Webpage POIs + User Idle Detection
       const nowPerf = performance.now();
       if (nowPerf - lastAttentionTickTs > 260) {
         lastAttentionTickTs = nowPerf;
-        if (!userIdleNotified && nowPerf - lastUserActivityTs > 28000 && onGround && (behavior === 'idle' || behavior === 'walk')) {
+        if (!testMode && !userIdleNotified && nowPerf - lastUserActivityTs > 28000 && onGround && (behavior === 'idle' || behavior === 'walk')) {
           userIdleNotified = true;
           const res = bodyLang.onEvent('user_idle');
-          if (res.triggerAction && roamEnabled) startBehavior(res.triggerAction);
+          if (res.triggerAction && roamEnabled) startBehavior(res.triggerAction, true);
         }
         if (activeLedge?.semantic === 'code') {
           bodyLang.onEvent('reading_code');
@@ -2644,8 +2820,12 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         const scarY = catY + catH * 0.55 + (Math.random() - 0.5) * 18;
         stampScratchScars(scarX, scarY);
       } else if (behavior === 'tail_chase' && stateTimer <= 0) {
-        showEmote('*dizzy~ 😵‍💫*', 1200);
-        startBehavior('idle');
+        if (testMode) {
+          startBehavior(testBehavior, true);
+        } else {
+          showEmote('*dizzy~ 😵‍💫*', 1200);
+          startBehavior('idle', true);
+        }
       } else if (behavior === 'go_station') {
         if (Math.abs(targetX - catX) < 12 || stateTimer <= 0) {
           const nextAction = careTargetGoal || 'eat';
@@ -3408,6 +3588,9 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   }, { passive: true });
 
   window.addEventListener('resize', () => {
+    refreshDockClearance();
+    invalidateViewportFloorCache();
+    cachedArenaRect = null;
     envScanner.markDirty();
     if (_isWindowOpen()) {
       applyDesktopWindowLayout();
@@ -3505,7 +3688,127 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     notifyUi();
   }
 
-  const ARENA_TRICKS: CatBehavior[] = ['thinking', 'blep', 'show_beans', 'tail_chase', 'yawn', 'airplane_ears', 'radar_ears', 'spready_toes', 'belly_trap', 'ear_wash', 'stretch', 'crab_walk', 'croissant_nap', 'chin_rub', 'lip_lick'];
+  const ARENA_TRICKS: CatBehavior[] = ['thinking', 'blep', 'show_beans', 'tail_chase', 'yawn', 'airplane_ears', 'radar_ears', 'spready_toes', 'belly_trap', 'ear_wash', 'stretch', 'crab_walk', 'croissant_nap', 'chin_rub', 'lip_lick', 'slow_blink', 'headbonk', 'hind_scratch', 'paw_shake', 'butt_wiggle', 'side_flop'];
+
+  /** Interactive Kitty Talkback Engine: interprets typed text, performs matching action/object/voice, and returns feline text reply! */
+  function talkToCat(rawText: string): string {
+    const clean = String(rawText || '').trim();
+    if (!clean) return '';
+    pushFeedback('user', clean);
+    const lower = clean.toLowerCase();
+    const nm = getCatName();
+
+    const respond = (reply: string, act?: CatBehavior, cue?: string) => {
+      if (act) startBehavior(act);
+      soundTactile.playBehaviorSound(cue || act || 'meow', true);
+      showEmote(reply, 2600);
+      if (feedbackLog[feedbackLog.length - 1]?.text !== reply) {
+        pushFeedback('cat', reply, act);
+      }
+      return reply;
+    };
+
+    // Mode & coat commands
+    if (/\b(calico|orange|tricolor)\b|三花/.test(lower)) {
+      setCoat('calico');
+      soundTactile.playBehaviorSound('meow', true);
+      return `🧡 *fluffs warm Calico coat~* ${nm} is calico now!`;
+    }
+    if (/\b(obsidian|black\s*cat|void)\b|黑貓/.test(lower)) {
+      setCoat('obsidian');
+      soundTactile.playBehaviorSound('meow', true);
+      return `🖤 *shimmers into sleek Obsidian fur~* ${nm} is obsidian now!`;
+    }
+    if (/\b(test\s*mode|test\s*loop|loop\s*mode|stop\s*random)\b|測試模式/.test(lower)) {
+      setTestMode(true);
+      return `🧪 Test Loop ON! Repeating "${testBehavior}" without random switching.`;
+    }
+    if (/\b(auto\s*mode|resume\s*roam|random\s*mode)\b|自動模式/.test(lower)) {
+      setTestMode(false);
+      return `🎲 Auto behavior ON! ${nm} will roam naturally again.`;
+    }
+
+    // Object commands
+    if (/\b(box|cardboard)\b|紙箱/.test(lower)) {
+      toggleObjectById('paper_box', true);
+      return respond('📦 *hops toward the cardboard box!* If I fits, I sits~', 'box_trap', 'chirp');
+    }
+    if (/\b(yarn)\b|毛線/.test(lower)) {
+      toggleObjectById('yarn_ball', true);
+      return respond('🧶 *pupils dilate!* Bap bap! Watch me swat that yarn ball!', 'chase_yarn_toy', 'chirp');
+    }
+    if (/\b(catnip|nip)\b|貓草/.test(lower)) {
+      toggleObjectById('catnip', true);
+      return respond('🌿 *euphoric purrr!* Catnip bliss!!', 'catnip_rush', 'purr');
+    }
+    if (/\b(feather|wand)\b|逗貓棒/.test(lower)) {
+      toggleObjectById('feather_wand', true);
+      return respond('🪶 *ekekekek!* Wave the feather wand higher!', 'chase_feather', 'chirp');
+    }
+    if (/\b(laser|red\s*dot)\b|雷射/.test(lower)) {
+      toggleObjectById('laser_pointer', true);
+      return respond('🔴 *LOCKED ON!* I will catch that elusive red dot!', 'predator_stare', 'chirp');
+    }
+
+    // Rich 58-behavior talkback rules
+    const talkRules: Array<[RegExp, CatBehavior, string, string?]> = [
+      [/\b(slow\s*blink|i\s*love\s*you|love\s*you|kiss)\b|愛你|眨眼/, 'slow_blink', '💕 *slow blink…* That means I love you in cat~', 'purr'],
+      [/\b(headbonk|bonk|boop|bunt|forehead)\b|磨蹭|蹭頭/, 'headbonk', '🥰 *boop!* Gentle headbonk right onto your hand ♥', 'purr'],
+      [/\b(hind\s*scratch|itch|itchy|ear\s*scratch)\b|抓癢|抓耳朵/, 'hind_scratch', '🦵 *thump thump thump~* Ahh, right behind the ear!', 'chirp'],
+      [/\b(paw\s*shake|wet\s*paw|flick|ew)\b|甩手|濕腳/, 'paw_shake', '💦 *flick flick!* Ew, was that a drop of water?!', 'chirp'],
+      [/\b(butt\s*wiggle|wiggle|calibrat)\b|扭屁股/, 'butt_wiggle', '🎯 *wiggle wiggle…* Calibrating precision pounce!', 'chirp'],
+      [/\b(side\s*flop|flop|trust\s*flop|collapse)\b|側躺|倒下/, 'side_flop', '🫠 *PLOP!* Maximum trust flop right beside you~', 'purr'],
+      [/\b(blep|tongue)\b|吐舌|舌頭/, 'blep', '😛 *blep…* Oops, forgot to put my tongue back in~', 'chirp'],
+      [/\b(bean|beans|toe\s*beans)\b|肉球|腳掌/, 'show_beans', '🐾 *behold the pink toe beans!* Only 1 poke allowed~', 'chirp'],
+      [/\b(spready|stretch\s*toes)\b/, 'spready_toes', '🖐️ *spready toes!!* Maximum bean ventilation!', 'chirp'],
+      [/\b(belly|tummy|rub)\b|翻肚|肚子/, 'belly_trap', '🪤 *shows fluffy belly…* Definitely not a trap. Probably.', 'purr'],
+      [/\b(bunny\s*kick|kick)\b|兔踢/, 'bunny_kick', '🐇 *kick kick kick!* Take that, imaginary prey!', 'chirp'],
+      [/\b(zoomie|zoom|sprint|run|fast)\b|暴衝|跑酷/, 'zoomie', '⚡ *NYOOM!!* 3AM zoomie protocol engaged!', 'chirp'],
+      [/\b(tail|spin|chase\s*tail)\b|追尾巴/, 'tail_chase', '🌀 *spins in circles!* Why does my tail keep escaping?!', 'chirp'],
+      [/\b(yawn|sleepy|tired)\b|打哈欠|想睡/, 'yawn', '🥱 *biiiiig fang yawn~* Nap o’clock soon?', 'meow'],
+      [/\b(sneeze|achoo)\b|噴嚏/, 'sneeze', '🤧 *ACHOO!!* Bless me~', 'chirp'],
+      [/\b(ekekek|chatter|bird)\b|叫聲/, 'ekekek', '🗣️ *ek-ek-ek-ek!* Did you see that bird outside?!', 'chirp'],
+      [/\b(chin\s*rub|mark)\b|蹭下巴/, 'chin_rub', '🥰 *rubs chin on page* Officially mine now ♥', 'purr'],
+      [/\b(knock|cup|mug|coffee)\b|推倒|杯子/, 'knock_off', '☕ *stares you dead in the eye…* *tap!* Gravity still works.', 'chirp'],
+      [/\b(air\s*biscuit|biscuit|knead)\b|踩奶|踏踏/, 'knead', '🥐 *knead knead~* Baking fresh biscuits just for you ♥', 'purr'],
+      [/\b(ear\s*wash|groom|clean|lick)\b|理毛|洗臉/, 'ear_wash', '🧼 *lick lick~* Keeping my fur observatory-clean!', 'purr'],
+      [/\b(eat|food|feed|hungry|snack|treat|fish)\b|吃飯|餓|零食/, 'eat', '🐟 *nom nom crunch!* Delicious kibble +⚡!', 'meow'],
+      [/\b(drink|water|milk|thirsty)\b|喝水|牛奶/, 'drink', '🥛 *lap lap lap~* Refreshing!', 'chirp'],
+      [/\b(litter|poop|scoop)\b|貓砂/, 'use_litter', '🪣 *dig dig~* Neat and tidy!', 'chirp'],
+      [/\b(nap|sleep|croissant|bed|zzz)\b|睡覺|午睡/, 'croissant_nap', '🥐 *curls into a warm croissant~ zZz*', 'purr'],
+      [/\b(stretch)\b|伸懶腰/, 'stretch', '🧘 *biiiig stretch!* Ooooh, that felt good~', 'purr'],
+      [/\b(hiss|angry|mad|spicy)\b|哈氣|生氣/, 'hiss', '😾 *HSSS!!* Spicy kitty mode activated!', 'hiss'],
+      [/\b(puff|poof|scare|boo|cucumber|startle)\b|嚇|炸毛/, 'startle', '😳 *BOING?!* Don’t sneak up on me like that!', 'chirp'],
+      [/\b(crab)\b|螃蟹/, 'crab_walk', '🦀 *arched sideways crab hop!* Fear me!!', 'chirp'],
+      [/\b(greeble|ghost|bug)\b|看不見/, 'greebles', '👻 *stares at empty wall!* GREEBLES DETECTED!', 'chirp'],
+      [/\b(loaf|bread)\b|吐司|母雞蹲/, 'loaf', '🍞 *tucks all four paws neatly.* 10/10 artisan loaf.', 'purr'],
+      [/\b(lucky|fortune|money)\b|招財/, 'lucky', '💰 *beckons with lucky paw~* Good fortune incoming!', 'meow'],
+      [/\b(think|ponder|hmm)\b|思考/, 'thinking', '💭 *hmm…* Deep feline contemplation in progress…', 'purr'],
+      [/\b(airplane)\b|飛機耳/, 'airplane_ears', '✈️ *flattens ears sideways.* Ready for takeoff!', 'chirp'],
+      [/\b(radar|listen|hear)\b|雷達耳/, 'radar_ears', '📡 *swivels ears 180°.* Did someone open a treat bag?', 'chirp'],
+      [/\b(liquid|melt)\b|液體/, 'liquid_cat', '💧 *melts smoothly into a puddle.* Cats are non-Newtonian fluids.', 'purr'],
+      [/\b(scratch)\b|抓/, 'scratch_post', '🐾 *scritch scratch!* Sharpening my claws on this card~', 'chirp'],
+      [/\b(meow|speak|say\s*hi|hello|hey|hi)\b|喵|你好|哈囉/, 'slow_blink', `🐱 Meow~! Hi! I'm ${nm} (${coatState} coat, ${Math.round(energy)}% energy).`, 'meow'],
+      [/\b(good\s*(cat|kitty|girl|boy)|cute|pet|pat|adorable)\b|乖|可愛|摸/, 'headbonk', `♥ *purrrrrr~* Thank you!! *leans into pets*`, 'purr'],
+    ];
+
+    for (const [re, act, reply, cue] of talkRules) {
+      if (re.test(lower)) {
+        return respond(reply, act, cue);
+      }
+    }
+
+    const fallbacks: Array<[CatBehavior, string]> = [
+      ['thinking', `🐱 *tilts head at "${clean.slice(0, 32)}"* Mrrp? Try "blep", "headbonk", "slow blink", "drop box", or "calico"!`],
+      ['slow_blink', `🐱 *chirps mrrp~* I heard "${clean.slice(0, 32)}"! (${Math.round(energy)}% energy · ${coatState} coat)`],
+      ['headbonk', `🐱 *purrs softly~* "${clean.slice(0, 32)}" sounds interesting! Ask me to do any of my 58 behaviors!`],
+    ];
+    const [fbAct, fbReply] = fallbacks[feedbackSeq % fallbacks.length];
+    return respond(fbReply, fbAct, 'meow');
+  }
+
+  // Initial friendly greeting in talkback log
+  pushFeedback('cat', `🐱 Mrrp~ I'm ${catNameState} (${coatState} coat). Type a command or tap any behavior below!`);
 
   const uiPanelCleanups: Array<() => void> = [];
 
@@ -3516,6 +3819,16 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     objects: objectRegistry,
     getName: () => getCatName(),
     setName: (name: string) => setCatName(name),
+    getCoat: () => coatState,
+    setCoat: (coat: HttycCoat) => setCoat(coat),
+    isTestMode: () => testMode,
+    setTestMode: (on: boolean) => setTestMode(on),
+    getTestBehavior: () => testBehavior,
+    talkToCat: (text: string) => talkToCat(text),
+    getFeedbackLog: () => feedbackLog.slice(),
+    getLastFeedback: () => feedbackLog[feedbackLog.length - 1]?.text || '',
+    registerSound: (cueOrBehavior: string, spec: string | HttycSoundSpec) => soundTactile.registerSound(cueOrBehavior, spec),
+    playSound: (cueOrBehavior = 'meow', force = true) => soundTactile.playBehaviorSound(cueOrBehavior, force),
     getCareMode: () => careMode,
     setCareMode: (m: HttycCareMode) => setCareMode(m),
     isCursorTrackEnabled: () => cursorTrackEnabled,
@@ -3529,12 +3842,20 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       const cleanup = mountPlaygroundArena(container, {
         objects: objectRegistry,
         getName: () => getCatName(),
+        getCoat: () => coatState,
+        setCoat: (c: HttycCoat) => setCoat(c),
         getCareMode: () => careMode,
         setCareMode: (m: HttycCareMode) => setCareMode(m),
+        isTestMode: () => testMode,
+        setTestMode: (on: boolean) => setTestMode(on),
+        getTestBehavior: () => testBehavior,
+        talkToCat: (text: string) => talkToCat(text),
+        getFeedbackLog: () => feedbackLog.slice(),
         isStageConfined: () => playgroundStageConfined,
         setStageConfined: (confined: boolean, stageEl: HTMLElement) => {
           playgroundStageConfined = confined;
           stageArenaEl = confined ? stageEl : (opts.stageArenaEl ?? null);
+          cachedArenaRect = null;
           if (confined && !(stageEl as any).__httycArenaBound) {
             (stageEl as any).__httycArenaBound = true;
             stageEl.addEventListener('pointerdown', (e: any) => {
@@ -3542,7 +3863,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
               if ((e.target as HTMLElement)?.closest?.('button')) return;
               const b = catBounds();
               targetX = Math.max(b.minX, Math.min(b.maxX, e.clientX - catW / 2));
-              startBehavior(Math.abs(targetX - catX) > 45 ? 'walk' : 'happy_chirp');
+              startBehavior(Math.abs(targetX - catX) > 45 ? 'walk' : 'headbonk');
             });
           }
           syncArenaConfinement(false);
@@ -3593,6 +3914,10 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           objects: objectRegistry,
           getName: () => getCatName(),
           setName: (n: string) => setCatName(n),
+          getCoat: () => coatState,
+          setCoat: (c: HttycCoat) => setCoat(c),
+          isTestMode: () => testMode,
+          setTestMode: (on: boolean) => setTestMode(on),
           getCareMode: () => careMode,
           setCareMode: (m: HttycCareMode) => setCareMode(m),
           isCursorTrackEnabled: () => cursorTrackEnabled,
@@ -3610,9 +3935,14 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           isSoundEnabled: () => soundTactile.isEnabled(),
           toggleSound: () => {
             const next = soundTactile.setEnabled(!soundTactile.isEnabled());
-            if (next) soundTactile.playChirp();
             notifyUi();
-            narrate(next ? '🔊 Soft cat purrs & chirps enabled!' : '🔇 Cat sounds muted.', 'idle');
+            narrate(next ? '🔊 Real cat sounds (meow.mp3) enabled!' : '🔇 Cat sounds muted.', 'idle');
+          },
+          playMeowTest: () => {
+            if (!soundTactile.isEnabled()) soundTactile.setEnabled(true);
+            else soundTactile.playMeow(true);
+            showEmote('🐱 *meow~!*', 1600);
+            notifyUi();
           },
           getSizeLabel: () => SIZE_PRESETS[sizeIdx]?.label || 'M',
           stepSize: (delta: -1 | 1) => {
@@ -3726,10 +4056,10 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         requestAnimationFrame(() => syncArenaConfinement());
       } else {
         syncArenaConfinement();
-        if (roamEnabled) {
+        if (roamEnabled && !testMode) {
           const kg = (window as any).__kgYarn;
-          if (kg?.isEnabled?.()) startBehavior('yarn_play');
-          else startBehavior(Math.random() < 0.5 ? 'stretch' : 'walk');
+          if (kg?.isEnabled?.()) startBehavior('yarn_play', true);
+          else startBehavior(Math.random() < 0.5 ? 'stretch' : 'walk', true);
         }
       }
     },
@@ -3740,6 +4070,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       y: Math.round(catY),
       roam: roamEnabled,
       laser: laserActive,
+      coat: coatState,
+      testMode,
     }),
     destroy: () => {
       if (destroyed) return;

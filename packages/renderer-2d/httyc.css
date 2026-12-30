@@ -17,16 +17,13 @@
 
 .httyc-hidden { display: none; }
 .hidden { /* Respect host .hidden when present; ensure standalone fallback */ }
+/* Coat color is DECOUPLED from website Light/Dark theme — driven strictly by [data-httyc-coat]! */
 .httyc-coat-dark { display: none; }
 .httyc-coat-light { display: inline; }
-html.dark .httyc-coat-dark,
-[data-httyc-theme="dark"] .httyc-coat-dark { display: inline; }
-html.dark .httyc-coat-light,
-[data-httyc-theme="dark"] .httyc-coat-light { display: none; }
-html.dark .httyc-stroke-mouth,
-[data-httyc-theme="dark"] .httyc-stroke-mouth { stroke: #9a9488; }
-html.dark .httyc-stroke-whisker,
-[data-httyc-theme="dark"] .httyc-stroke-whisker { stroke: #3b3732; }
+[data-httyc-coat="obsidian"] .httyc-coat-dark { display: inline; }
+[data-httyc-coat="obsidian"] .httyc-coat-light { display: none; }
+[data-httyc-coat="obsidian"] .httyc-stroke-mouth { stroke: #9a9488; }
+[data-httyc-coat="obsidian"] .httyc-stroke-whisker { stroke: #3b3732; }
 
 .httyc-pe-none { pointer-events: none; }
 .httyc-svg-fill { width: 100%; height: 100%; pointer-events: none; display: block; }
@@ -44,6 +41,8 @@ html.dark .httyc-stroke-whisker,
   position: fixed;
   left: 0;
   top: 0;
+  will-change: transform;
+  contain: layout style;
 }
 .httyc-prop-fixed.hidden { display: none !important; }
 
