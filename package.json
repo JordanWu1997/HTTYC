@@ -1,0 +1,23 @@
+{
+  "name": "httyc",
+  "version": "1.0.0",
+  "description": "HTTYC (How To Train Your Cat) — Autonomous 2.5D web companion & embeddable SDK with optional OpenAI-compatible LLM client.",
+  "type": "module",
+  "main": "./dist/httyc.es.js",
+  "module": "./dist/httyc.es.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/httyc.es.js"
+    },
+    "./httyc.css": "./dist/httyc.css",
+    "./character/noir": "./character/packs/noir/character.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/httyc.test.mjs",
+    "playground": "node scripts/serve-playground.mjs"
+  },
+  "devDependencies": {}
+}

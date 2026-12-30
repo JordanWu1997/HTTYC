@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://httyc.local/schemas/character.schema.json",
+  "title": "HTTYC Character Pack",
+  "type": "object",
+  "required": ["id", "name", "version", "coats", "personality", "physics"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "string" },
+    "archetype": { "type": "string" },
+    "coats": {
+      "type": "object",
+      "required": ["light", "dark"],
+      "properties": {
+        "light": {
+          "type": "object",
+          "required": ["label", "primary", "secondary", "eyeColor"],
+          "properties": {
+            "label": { "type": "string" },
+            "primary": { "type": "string" },
+            "secondary": { "type": "string" },
+            "accent": { "type": "string" },
+            "eyeColor": { "type": "string" }
+          }
+        },
+        "dark": {
+          "type": "object",
+          "required": ["label", "primary", "secondary", "eyeColor"],
+          "properties": {
+            "label": { "type": "string" },
+            "primary": { "type": "string" },
+            "secondary": { "type": "string" },
+            "accent": { "type": "string" },
+            "eyeColor": { "type": "string" }
+          }
+        }
+      }
+    },
+    "personality": {
+      "type": "object",
+      "properties": {
+        "curiosity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "courage": { "type": "number", "minimum": 0, "maximum": 1 },
+        "sociability": { "type": "number", "minimum": 0, "maximum": 1 },
+        "independence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "playfulness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "laziness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "mischievousness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "sensitivity": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "physics": {
+      "type": "object",
+      "properties": {
+        "gravityPxS2": { "type": "number" },
+        "massKg": { "type": "number" },
+        "maxJumpHeightPx": { "type": "number" }
+      }
+    },
+    "sizePresets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["label", "h"],
+        "properties": {
+          "label": { "type": "string" },
+          "h": { "type": "number" }
+        }
+      }
+    }
+  }
+}

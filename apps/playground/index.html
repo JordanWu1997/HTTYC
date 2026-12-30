@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTTYC — How To Train Your Cat Playground</title>
+  <link rel="stylesheet" href="/dist/httyc.css" />
+  <style>
+    :root {
+      --bg: #faf9f5; --surface: #f2eee5; --card: #fffefa;
+      --ink: #20201e; --text: #3e3e39; --muted: #67655f;
+      --line: #e4dfd6; --line-strong: #cfc8bc; --accent: #a34e37;
+      --dark-panel: #23221e; --dark-panel-ink: #f5f2eb;
+    }
+    html.dark {
+      --bg: #141413; --surface: #1d1c1a; --card: #1f1e1b;
+      --ink: #f4f1ea; --text: #d6d0c4; --muted: #9a9488;
+      --line: #312f2a; --line-strong: #46433c; --accent: #e08264;
+      --dark-panel: #0f0f0e; --dark-panel-ink: #f4f1ea;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--ink); min-height: 100vh;
+      padding: 2rem 1.25rem 8rem; line-height: 1.55;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 1.25rem; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+    h1 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.3rem); letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 0.92rem; margin: 0.25rem 0 0; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 1rem;
+      padding: 1.15rem; box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    button {
+      border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+      border-radius: 0.65rem; padding: 0.45rem 0.85rem; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    html.dark button.primary { color: #141413; }
+    input, textarea {
+      background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
+      border-radius: 0.6rem; padding: 0.45rem 0.7rem; font-size: 0.85rem; font-family: inherit;
+    }
+    input { flex: 1; min-width: 180px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+    .status { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: var(--muted); }
+    #llm-out {
+      white-space: pre-wrap; min-height: 3.5rem; padding: 0.75rem; border-radius: 0.7rem;
+      background: var(--surface); border: 1px solid var(--line); font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>HTTYC Playground</h1>
+        <p class="sub">How To Train Your Cat · Framework-free 2.5D companion SDK (<code>apiVersion = 1</code>)</p>
+      </div>
+      <div class="row">
+        <button id="btn-theme" type="button">Dark / Light Coat</button>
+        <button id="btn-laser" type="button">Laser Toy</button>
+        <button id="btn-random" class="primary" type="button">Random Trick</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card" id="card-tricks">
+        <h2 style="margin:0 0 0.75rem;font-size:1rem;">Tricks &amp; Behaviors</h2>
+        <div class="row">
+          <button data-act="thinking" type="button">Think</button>
+          <button data-act="blep" type="button">Blep</button>
+          <button data-act="show_beans" type="button">Beans</button>
+          <button data-act="tail_chase" type="button">Tail Chase</button>
+          <button data-act="yawn" type="button">Yawn</button>
+          <button data-act="stretch" type="button">Stretch</button>
+          <button data-act="lucky" type="button">Lucky Cat</button>
+          <button data-act="nap" type="button">Nap</button>
+        </div>
+        <p class="status" id="pet-status" style="margin:0.85rem 0 0;">Ready — click Noir to pet or drag to toss.</p>
+      </section>
+
+      <section class="card" id="card-goto">
+        <h2 style="margin:0 0 0.75rem;font-size:1rem;">Guided Pointing (<code>goTo</code>)</h2>
+        <p style="margin:0 0 0.75rem;font-size:0.85rem;color:var(--muted);">
+          Walks/hops Noir beside any DOM element and draws a non-blocking highlight ring — just like an interactive site guide.
+        </p>
+        <div class="row">
+          <button id="btn-goto-tricks" type="button">Point at Tricks</button>
+          <button id="btn-goto-llm" type="button">Point at /v1 Client</button>
+          <button id="btn-goto-clear" type="button">Clear Ring</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="card" id="card-llm">
+      <h2 style="margin:0 0 0.5rem;font-size:1rem;">Optional OpenAI-Compatible Client (<code>/v1</code>)</h2>
+      <p style="margin:0 0 0.75rem;font-size:0.84rem;color:var(--muted);">
+        Connect standalone HTTYC to Purrfolio's optional read-only <code>/v1</code> gateway (disabled by default) or local Ollama/llama.cpp.
+      </p>
+      <div class="row" style="margin-bottom:0.5rem;">
+        <input id="llm-base" value="http://127.0.0.1:8000/v1" placeholder="https://your-site/v1" />
+        <input id="llm-key" type="password" placeholder="Bearer API key (optional for local)" />
+        <input id="llm-model" value="httyc-core" style="max-width:150px;" />
+      </div>
+      <div class="row" style="margin-bottom:0.75rem;">
+        <input id="llm-prompt" value="Say hello as Noir the observatory cat in one playful sentence!" />
+        <button id="llm-send" class="primary" type="button">Stream Chat</button>
+      </div>
+      <div id="llm-out">No request sent yet.</div>
+    </section>
+  </div>
+
+  <div id="httyc-root"></div>
+
+  <script type="module">
+    import { apiVersion, mountHttyc, HttycLlmClient } from '/dist/httyc.es.js';
+
+    const statusEl = document.getElementById('pet-status');
+    const pet = mountHttyc({
+      rootEl: document.getElementById('httyc-root'),
+      storagePrefix: 'httyc_pg',
+      onNarrate: (msg) => { statusEl.textContent = msg; },
+      onActivate: () => {
+        pet.startBehavior('happy');
+        pet.showEmote('meow~ (apiVersion ' + apiVersion + ')', 1800);
+      },
+    });
+    window.__httyc = pet;
+
+    document.getElementById('btn-theme').onclick = () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      pet.setTheme(dark ? 'dark' : 'light');
+    };
+    document.getElementById('btn-laser').onclick = () => pet.setLaserActive(!pet.isLaserActive());
+    document.getElementById('btn-random').onclick = () => pet.playRandomTrick();
+    document.querySelectorAll('[data-act]').forEach((b) => {
+      b.addEventListener('click', () => pet.startBehavior(b.dataset.act));
+    });
+    document.getElementById('btn-goto-tricks').onclick = () =>
+      pet.goTo(document.getElementById('card-tricks'), { mark: true, say: 'Try a trick here!' });
+    document.getElementById('btn-goto-llm').onclick = () =>
+      pet.goTo(document.getElementById('card-llm'), { mark: true, say: 'Connect /v1 here!' });
+    document.getElementById('btn-goto-clear').onclick = () => pet.goTo(null);
+
+    document.getElementById('llm-send').onclick = async () => {
+      const out = document.getElementById('llm-out');
+      out.textContent = '';
+      pet.setMood('thinking');
+      pet.startBehavior('thinking');
+      try {
+        const client = new HttycLlmClient({
+          baseUrl: document.getElementById('llm-base').value,
+          apiKey: document.getElementById('llm-key').value,
+          model: document.getElementById('llm-model').value,
+        });
+        await client.streamChat(
+          [{ role: 'user', content: document.getElementById('llm-prompt').value }],
+          (delta) => { out.textContent += delta; }
+        );
+        pet.setMood('happy');
+      } catch (err) {
+        out.textContent = 'Error: ' + err.message;
+        pet.setMood('alert');
+      }
+    };
+  </script>
+</body>
+</html>
