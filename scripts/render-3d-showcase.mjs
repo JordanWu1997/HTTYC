@@ -26,7 +26,7 @@ const SHOWCASES = [
   { id: '3d_light_turntable_obsidian', label: '3D Obsidian Turntable', coat: 'obsidian', behavior: 'blep', spin: true },
   { id: '3d_light_zoomie', label: '3D 3AM Zoomies', coat: 'calico', behavior: 'zoomie', yaw: 0.72 },
   { id: '3d_light_show_beans', label: '3D Toe Beans', coat: 'calico', behavior: 'show_beans', yaw: 0.12 },
-  { id: '3d_light_belly_trap', label: '3D Belly Roll', coat: 'obsidian', behavior: 'belly_trap', yaw: 0.25 },
+  { id: '3d_light_belly_roll', label: '3D Belly Roll', coat: 'calico', behavior: 'belly_trap', yaw: 0.25 },
   { id: '3d_light_hind_scratch', label: '3D Ear Scratch', coat: 'calico', behavior: 'hind_scratch', yaw: 0.35 },
 ];
 

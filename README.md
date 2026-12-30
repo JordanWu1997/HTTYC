@@ -100,7 +100,7 @@ Need true 3D orbital views? HTTYC ships an optional, lazy-loaded **Three.js WebG
 | 3D Showcase | 3D Showcase | 3D Showcase |
 | :---: | :---: | :---: |
 | ![3D Calico Turntable](./docs/gifs/3d_light_turntable_calico.gif)<br/>**3D Calico Turntable** (`slow_blink`)<br/><sub>360° orbital view with procedural Calico coat & floating 3D heart.</sub> | ![3D Obsidian Turntable](./docs/gifs/3d_light_turntable_obsidian.gif)<br/>**3D Obsidian Turntable** (`blep`)<br/><sub>Sleek velvety Obsidian coat on light studio backdrop with luminous amber eyes & blep.</sub> | ![3D 3AM Zoomies](./docs/gifs/3d_light_zoomie.gif)<br/>**3D 3AM Zoomies** (`zoomie`)<br/><sub>True 3D mid-air bounding 4-legged gallop & dynamic contact shadow.</sub> |
-| ![3D Toe Beans](./docs/gifs/3d_light_show_beans.gif)<br/>**3D Toe Beans** (`show_beans`)<br/><sub>Real 3D pink toe-bean pads raised on the same 4 articulated legs.</sub> | ![3D Belly Roll](./docs/gifs/3d_light_belly_trap.gif)<br/>**3D Belly Roll** (`belly_trap`)<br/><sub>Obsidian coat full 3D roll onto back showing all 4 pink-padded paws & happy eyes.</sub> | ![3D Ear Scratch](./docs/gifs/3d_light_hind_scratch.gif)<br/>**3D Ear Scratch** (`hind_scratch`)<br/><sub>Articulated 3D right hind leg fluttering behind the tilted ear.</sub> |
+| ![3D Toe Beans](./docs/gifs/3d_light_show_beans.gif)<br/>**3D Toe Beans** (`show_beans`)<br/><sub>Real 3D pink toe-bean pads raised on the same 4 articulated legs.</sub> | ![3D Belly Roll](./docs/gifs/3d_light_belly_roll.gif)<br/>**3D Belly Roll** (`belly_trap`)<br/><sub>Calico coat full 3D roll onto back showing all 4 pink-padded paws & happy eyes.</sub> | ![3D Ear Scratch](./docs/gifs/3d_light_hind_scratch.gif)<br/>**3D Ear Scratch** (`hind_scratch`)<br/><sub>Articulated 3D right hind leg fluttering behind the tilted ear.</sub> |
 
 <p align="center">
   <img src="./docs/assets/demo-3d-light-mode.png" alt="Live 3D Obsidian Noir on a light-mode page demonstrating decoupled coat and theme" width="85%" /><br/>
@@ -163,6 +163,7 @@ Every 2.5D animation below uses volumetric fur gradients, neck ambient-occlusion
 - **[YCkao5888/doro_avatar](https://github.com/YCkao5888/doro_avatar)** — Architectural inspiration for cleanly separating a standalone, framework-free embeddable avatar companion SDK (`apiVersion` embed contract, character pack separation, and guided element pointing) from host web applications.
 
 ## Docs
+- [docs/HANDOFF.md](./docs/HANDOFF.md) — Engineering handoff, invariants, build/sync commands & polish backlog
 - [docs/ARCHITECTURE_AND_DECISIONS.md](./docs/ARCHITECTURE_AND_DECISIONS.md) — Architecture Decision Records, 60fps performance audit & anatomy log
 - [KITTY_AGENT.md](./KITTY_AGENT.md) — 2.5D physics & autonomy architecture
 - [docs/ROADMAP.md](./docs/ROADMAP.md) — Character packs, guided UX, and planned Linux Desktop Pet
