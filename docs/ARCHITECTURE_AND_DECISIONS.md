@@ -69,6 +69,14 @@ This document records the core architectural decisions, design trade-offs, perfo
 
 ---
 
+## ADR-08: OOP `CatAction` & `ActionRegistry` + LINE-Sticker Studio
+- **Context:** While world objects already used an OOP `ObjectRegistry`, the 58 cat actions were previously split across static label lists, hardcoded `if/else` emote/duration branches, and a separate sound map — making per-action customization hard.
+- **Decision:** Model every behavior as a first-class `CatAction` OOP instance inside `ActionRegistry` (`packages/actions/`), owning its `basePose`, `title`, `emotes[]`, `talkbackReply`, `keywords[]`, `durationSec`, `autoWeight`, `enabled`, `sound` (`url`, `volume`, `playbackRate`, `maxDurationMs`, `enabled`), and lazy-loaded animated `previewUrl`.
+  - Surface all 58 actions (plus user-cloned custom stickers) as a **LINE-Sticker-style visual grid** inside `PlaygroundArena` with category tabs, search, `⚙` inline `StickerInspector`, audio upload validation (`<= 360 KB` raw / `<= 512 KB` Data URL), `✨ Clone as New Sticker`, and portable `httyc-sticker-pack-v1` JSON Export/Import.
+- **Consequence:** Users can tune how Noir sounds, speaks, and behaves action-by-action without touching code, while cloned custom stickers reuse verified 2.5D/3D `basePose` rigs safely.
+
+---
+
 ## Visual Anatomy Audit Summary (58 Behaviors)
 All 58 behaviors were rendered via headless Chromium + `ffmpeg` into animated GIFs (`docs/gifs/*.gif`) and inspected frame-by-frame:
 - **Fixed 6-leg overlap bug** in `show_beans`, `screen_tap`, `spready_toes`, `air_biscuits`, `belly_trap`, and `bunny_kick` by hiding resting front paws whenever the raised toe-beans overlay is active and removing duplicate dots in `.cat-belly-overlay`.
