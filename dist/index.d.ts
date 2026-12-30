@@ -1,6 +1,49 @@
 // HTTYC (How To Train Your Cat) — Public TypeScript Declarations (apiVersion = 1)
 export declare const apiVersion: 1;
 export type HttycMood = 'idle' | 'thinking' | 'speaking' | 'working' | 'happy' | 'alert' | 'guiding';
+export interface HttycWorldObject {
+  readonly id: string;
+  readonly domId: string;
+  readonly label: string;
+  readonly icon: string;
+  readonly kind: 'toy' | 'prop' | 'pointer';
+  readonly desktopOnly?: boolean;
+  readonly showInToybox?: boolean;
+  mount(layer: HTMLElement): void;
+  unmount(): void;
+  isActive(): boolean;
+  toggle(on?: boolean): boolean;
+  step(dt: number, surfaces: any[]): void;
+  getPosition(): { x: number; y: number } | null;
+}
+export declare class ObjectRegistry {
+  mount(rootEl: HTMLElement): void;
+  register<T extends HttycWorldObject>(obj: T): T;
+  unregister(id: string): void;
+  get<T extends HttycWorldObject = HttycWorldObject>(id: string): T | undefined;
+  list(): HttycWorldObject[];
+  toggle(id: string, on?: boolean): boolean;
+  stepAll(dt: number, surfaces: any[]): void;
+  onChange(cb: () => void): () => void;
+  emit(): void;
+  destroy(): void;
+}
+export declare class PaperBoxObject implements HttycWorldObject {
+  readonly id: 'paper_box'; readonly domId: string; readonly label: string; readonly icon: string; readonly kind: 'toy';
+  active: boolean; x: number; y: number; vy: number; readonly width: number; readonly height: number; onGround: boolean; occupied: boolean;
+  mount(layer: HTMLElement): void; unmount(): void; isActive(): boolean; toggle(on?: boolean): boolean; step(dt: number, surfaces: any[]): void; getPosition(): { x: number; y: number } | null;
+}
+export declare class YarnBallObject implements HttycWorldObject {
+  readonly id: 'yarn_ball'; readonly domId: string; readonly label: string; readonly icon: string; readonly kind: 'toy';
+  active: boolean; x: number; y: number; vx: number; vy: number; readonly radius: number; rot: number; dragging: boolean;
+  mount(layer: HTMLElement): void; unmount(): void; isActive(): boolean; toggle(on?: boolean): boolean; bat(dirX: number, strength?: number): void; step(dt: number, surfaces: any[]): void; getPosition(): { x: number; y: number } | null;
+}
+export interface ConfigPanelOptions {
+  expanded?: boolean;
+  showToybox?: boolean;
+  showTricks?: boolean;
+  showVisibleToggle?: boolean;
+}
 export interface HttycMountOptions {
   rootEl?: HTMLElement | null;
   stageArenaEl?: HTMLElement | null;
@@ -32,6 +75,13 @@ export interface HttycGoToOptions {
 export interface HttycHandle {
   readonly apiVersion: 1;
   readonly bodyLang: any;
+  readonly objects: ObjectRegistry;
+  getName(): string;
+  setName(name: string): void;
+  subscribe(cb: () => void): () => void;
+  mountConfigPanel(container: HTMLElement | null, panelOpts?: ConfigPanelOptions): () => void;
+  mountCareDock(container: HTMLElement | null): () => void;
+  mountTrickBar(container: HTMLElement | null): () => void;
   syncArena(preservePos?: boolean): void;
   applyCareDockUI(): void;
   syncCareUI(force?: boolean): void;

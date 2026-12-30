@@ -12,6 +12,30 @@ export {
 } from './runtime';
 
 export {
+  ObjectRegistry,
+  createDefaultObjectRegistry,
+  PaperBoxObject,
+  YarnBallObject,
+  FeatherWandObject,
+  CatnipObject,
+  DeskCupObject,
+  LaserPointerObject,
+  type HttycWorldObject,
+  type HttycObjectKind,
+  type HttycObjectPoint,
+} from '../../packages/objects/index';
+
+export {
+  mountCareDockPanel,
+  mountTrickBarPanel,
+  mountConfigPanel,
+  type CareDockController,
+  type TrickBarController,
+  type ConfigPanelController,
+  type ConfigPanelOptions,
+} from '../../packages/ui/index';
+
+export {
   HttycLlmClient,
   parseOpenAiSseLine,
   type ChatContentPart,

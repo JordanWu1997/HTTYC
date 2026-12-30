@@ -11,7 +11,10 @@ import { PerceptionSystem } from '../../packages/core/PerceptionSystem';
 import { BodyLanguageController, type NoirEventType } from '../../packages/core/BodyLanguage';
 import { LivingEnvironment } from '../../packages/core/LivingEnvironment';
 import { SoundAndTactile } from '../../packages/core/SoundAndTactile';
-import { InteractiveProps } from '../../packages/core/InteractiveProps';
+import { createDefaultObjectRegistry, ObjectRegistry } from '../../packages/objects/ObjectRegistry';
+import { mountCareDockPanel } from '../../packages/ui/CareDockPanel';
+import { mountTrickBarPanel } from '../../packages/ui/TrickBarPanel';
+import { mountConfigPanel, type ConfigPanelOptions } from '../../packages/ui/ConfigPanel';
 import type { JumpPlan, PlaygroundSurface } from '../../packages/core/types';
 import { injectHttycDom } from '../../packages/renderer-2d/spriteTemplate';
 
@@ -52,6 +55,13 @@ export interface HttycGoToOptions {
 export interface HttycHandle {
   readonly apiVersion: 1;
   readonly bodyLang: BodyLanguageController;
+  readonly objects: ObjectRegistry;
+  getName(): string;
+  setName(name: string): void;
+  mountConfigPanel(container: HTMLElement | null, panelOpts?: ConfigPanelOptions): () => void;
+  mountCareDock(container: HTMLElement | null): () => void;
+  mountTrickBar(container: HTMLElement | null): () => void;
+  subscribe(cb: () => void): () => void;
   syncArena(preservePos?: boolean): void;
   applyCareDockUI(): void;
   syncCareUI(force?: boolean): void;
@@ -91,8 +101,42 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const rootEl = opts.rootEl ?? document.body;
   injectHttycDom(rootEl);
 
+  const uiListeners = new Set<() => void>();
+  const notifyUi = () => {
+    for (const cb of uiListeners) {
+      try { cb(); } catch {}
+    }
+  };
+
+  // Dedicated, website-independent World Objects layer (#httyc-objects-layer)
+  const {
+    registry: objectRegistry,
+    yarn: yarnObj,
+    box: boxObj,
+    feather: featherObj,
+    catnip: catnipObj,
+    cup: cupObj,
+    laser: laserObj,
+  } = createDefaultObjectRegistry();
+  objectRegistry.mount(rootEl);
+  objectRegistry.onChange(notifyUi);
+
+  const CAT_NAME_KEY = opts.storagePrefix ? `${opts.storagePrefix}_name_v1` : 'nyx_cat_name_v1';
   const CAT_SIZE_KEY = opts.storagePrefix ? `${opts.storagePrefix}_size_v1` : 'nyx_cat_size_v1';
   const ROAM_KEY = opts.storagePrefix ? `${opts.storagePrefix}_roam_v1` : 'nyx_cat_roam_v1';
+  let catNameState = 'Noir';
+  try {
+    const savedName = (localStorage.getItem(CAT_NAME_KEY) || '').trim();
+    if (savedName) catNameState = savedName.slice(0, 18);
+  } catch {}
+  function setCatName(next: string) {
+    const clean = (next || '').trim().slice(0, 18) || 'Noir';
+    catNameState = clean;
+    try { localStorage.setItem(CAT_NAME_KEY, clean); } catch {}
+    if (launcher) launcher.setAttribute('aria-label', `Open ${clean} AI Hub (Ask, Search, Actions & AI CRUD)`);
+    window.dispatchEvent(new CustomEvent('httyc:name-changed', { detail: { name: clean } }));
+    notifyUi();
+  }
 
   const launcher = document.getElementById('fa-launcher') as HTMLElement | null;
   const emoteEl = document.getElementById('fa-emote') as HTMLElement | null;
@@ -108,7 +152,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const _isWindowOpen = opts.isWindowOpen ?? (() => false);
   const isChatArenaActive = opts.isChatArenaActive ?? (() => false);
   const _getArenaHeight = opts.getArenaHeight ?? (() => 132);
-  const getCatName = opts.getCatName ?? (() => 'Noir');
+  const getCatName = opts.getCatName ?? (() => catNameState);
   const applyBigCatUI = opts.applyBigCatUI ?? (() => {});
   const applyDesktopWindowLayout = opts.applyDesktopWindowLayout ?? (() => {});
   const syncMobileViewport = opts.syncMobileViewport ?? (() => {});
@@ -247,14 +291,19 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const kittyBrain = new KittyBrain();
   const perception = new PerceptionSystem();
   const livingEnv = new LivingEnvironment();
-  livingEnv.mount(document.getElementById('fa-yarn-ball'), null);
-  const propsSim = new InteractiveProps();
-  propsSim.mount({
-    box: document.getElementById('fa-box-prop'),
-    feather: document.getElementById('fa-feather-prop'),
-    catnip: document.getElementById('fa-catnip-prop'),
-    cup: document.getElementById('fa-cup-prop'),
-  });
+  // Unified proxy view over the self-contained pluggable ObjectRegistry objects
+  const propsSim = {
+    box: boxObj,
+    feather: featherObj,
+    catnip: catnipObj,
+    cup: cupObj,
+    toggleBox: (on?: boolean) => objectRegistry.toggle('paper_box', on),
+    toggleFeather: (on?: boolean) => objectRegistry.toggle('feather_wand', on),
+    aimFeather: (mx: number, my: number) => featherObj.aim(mx, my),
+    dropCatnip: (x: number, y: number) => { catnipObj.drop(x, y); objectRegistry.emit(); },
+    spawnKnockedCup: (x: number, y: number, dirX: number) => { cupObj.spawn(x, y, dirX); objectRegistry.emit(); },
+    step: (_dt: number, _surfaces: PlaygroundSurface[]) => {},
+  };
   const soundTactile = new SoundAndTactile();
   let lastAttentionTickTs = 0;
   let lastUserActivityTs = performance.now();
@@ -334,7 +383,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const stationYarnBtn = document.getElementById('fa-station-yarn');
   const popYarnBtn = document.getElementById('fa-yarn-toggle');
   function toggleYarnBallToy(force?: boolean) {
-    const on = livingEnv.toggleYarn(force);
+    const on = objectRegistry.toggle('yarn_ball', force);
     stationYarnBtn?.classList.toggle('border-[var(--accent)]', on);
     stationYarnBtn?.classList.toggle('bg-[var(--accent-tint)]', on);
     if (popYarnBtn) popYarnBtn.textContent = on ? '🧶 Yarn: ON' : '🧶 Yarn Ball';
@@ -374,6 +423,14 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     // Nested inside #fa-stage-arena corner so it shows ONLY in Original Playground mode (2 compact rows: Care + Toys)!
     careStationEl?.classList.toggle('hidden', !careDockOn);
     careStationEl?.classList.toggle('flex', careDockOn);
+    const liveCareStation = opts.careStationEl ?? document.getElementById('fa-care-station');
+    liveCareStation?.classList.toggle('hidden', !careDockOn);
+    const liveCareToggle = document.getElementById('fa-care-dock-toggle');
+    if (liveCareToggle) {
+      liveCareToggle.textContent = careDockOn ? 'ON' : 'OFF';
+      liveCareToggle.setAttribute('aria-pressed', String(careDockOn));
+    }
+    notifyUi();
     if (careDockToggleBtn) {
       careDockToggleBtn.textContent = careDockOn ? 'ON' : 'OFF';
       careDockToggleBtn.setAttribute('aria-pressed', String(careDockOn));
@@ -396,8 +453,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const litterBtn = document.getElementById('fa-station-litter');
   const stationLaserBtn = document.getElementById('fa-station-laser');
   const popLaserBtn = document.getElementById('fa-laser-toggle');
-  const laserDotEl = document.getElementById('fa-laser-dot');
-  const laserBannerEl = document.getElementById('fa-laser-banner');
+  laserObj.setOnBannerClick(() => setLaserActive(false));
   const pawTrailEl = document.getElementById('fa-paw-trail');
   const scratchLayerEl = document.getElementById('fa-scratch-layer');
   let lastScarTs = 0;
@@ -529,15 +585,14 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
 
   function setLaserActive(on: boolean) {
     laserActive = on;
-    laserDotEl?.classList.toggle('hidden', !on);
-    laserBannerEl?.classList.toggle('hidden', !on);
+    laserObj.toggle(on);
     stationLaserBtn?.classList.toggle('border-red-500', on);
     stationLaserBtn?.classList.toggle('bg-red-500/15', on);
     if (popLaserBtn) popLaserBtn.textContent = on ? '🔴 Laser: ON (L)' : '🔴 Laser Toy (L)';
     if (on) {
       if (_isWindowOpen()) setOpen(false);
       setSettingsOpen(false);
-      if (laserDotEl) laserDotEl.style.transform = `translate3d(${Math.round(laserX)}px, ${Math.round(laserY)}px, 0)`;
+      laserObj.aim(laserX, laserY);
       // First lock eyes & stare intently at the red dot, then EXPLODE into a sprint!
       stareTargetKind = 'laser';
       startBehavior('predator_stare');
@@ -546,10 +601,10 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       showEmote('*where’d it go?!*', 1400);
       startBehavior('idle');
     }
+    notifyUi();
   }
   stationLaserBtn?.addEventListener('click', () => setLaserActive(!laserActive));
   popLaserBtn?.addEventListener('click', () => setLaserActive(!laserActive));
-  laserBannerEl?.addEventListener('click', () => setLaserActive(false));
 
   // Fading Paw Prints Trail (lightweight, max 18 DOM nodes, GPU opacity fade-out!)
   let lastPawX = -999;
@@ -595,6 +650,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     if (!force && pct === lastEnergyUiInt) return;
     lastEnergyUiInt = pct;
     const color = pct >= 50 ? '#67c296' : pct >= 26 ? '#e5b84b' : '#e08264';
+    notifyUi();
     if (energyFillEl) {
       energyFillEl.style.width = `${pct}%`;
       energyFillEl.style.backgroundColor = color;
@@ -1697,7 +1753,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       soundTactile.playChirp();
       showEmote(Math.random() < 0.5 ? '😳 *BOING?!*' : '?! *startled!*', 1300);
     } else if (next === 'chase_yarn_toy') {
-      if (!livingEnv.yarn.active) {
+      if (!yarnObj.active) {
         toggleYarnBallToy(true);
         return;
       }
@@ -1773,7 +1829,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       hasImages: surfaces.some((s) => s.semantic === 'image'),
       isElevated: activeLedge !== null || catY < floorY() - 24,
       hasYarnGraph: Boolean(kg?.isEnabled?.()),
-      hasYarnToy: livingEnv.yarn.active,
+      hasYarnToy: yarnObj.active,
       hasBoxProp: propsSim.box.active,
       hasFeatherProp: propsSim.feather.active,
       hasCatnipProp: propsSim.catnip.active,
@@ -1884,7 +1940,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     if (laserActive) {
       laserX = e.clientX;
       laserY = e.clientY;
-      if (laserDotEl) laserDotEl.style.transform = `translate3d(${Math.round(laserX)}px, ${Math.round(laserY)}px, 0)`;
+      laserObj.aim(laserX, laserY);
       if (!isDragging) {
         launcher?.classList.toggle('cat-facing-left', laserX < catX + catW / 2);
         aimHeadAt(laserX, laserY, true);
@@ -2060,7 +2116,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     const isClimbingAscend = behavior === 'climb' && climbPhase === 'ascend';
 
     // Step Phase 3 interactive Yarn Ball & Playground Props under the same downward gravity!
-    livingEnv.stepYarn(dt, surfaces);
+    objectRegistry.stepAll(dt, surfaces);
     propsSim.step(dt, surfaces);
     yarnToyBatCooldown = Math.max(0, yarnToyBatCooldown - dt);
 
@@ -2108,8 +2164,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           desiredVx = Math.sign(dx) * moveSpeed;
           accelScale = 1.6;
         }
-      } else if (behavior === 'chase_yarn_toy' && livingEnv.yarn.active) {
-        const desired = Math.max(b.minX, Math.min(b.maxX, livingEnv.yarn.x - catW / 2));
+      } else if (behavior === 'chase_yarn_toy' && yarnObj.active) {
+        const desired = Math.max(b.minX, Math.min(b.maxX, yarnObj.x - catW / 2));
         const dx = desired - catX;
         if (Math.abs(dx) > 16) {
           desiredVx = Math.sign(dx) * moveSpeed;
@@ -2336,17 +2392,17 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       } else if (behavior === 'catnip_rush' && stateTimer <= 0) {
         startBehavior(Math.random() < 0.5 ? 'zoomie' : 'bunny_kick');
       } else if (behavior === 'chase_yarn_toy') {
-        if (!livingEnv.yarn.active || stateTimer <= 0 || energy < 16) {
+        if (!yarnObj.active || stateTimer <= 0 || energy < 16) {
           chooseNextState();
         } else {
-          const yx = livingEnv.yarn.x;
-          const yy = livingEnv.yarn.y;
+          const yx = yarnObj.x;
+          const yy = yarnObj.y;
           aimHeadAt(yx, yy, true);
           const dx = yx - (catX + catW * 0.5);
           const dy = yy - (catY + catH * 0.55);
           const dist = Math.hypot(dx, dy);
           if (dist < 48 && yarnToyBatCooldown <= 0) {
-            livingEnv.batYarn(dx >= 0 ? 1 : -1, 1.0);
+            yarnObj.bat(dx >= 0 ? 1 : -1, 1.0);
             yarnToyBatCooldown = 0.65;
             kittyBrain.recordPlay();
             soundTactile.playChirp();
@@ -2414,8 +2470,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           stairQueue = [];
           chooseNextState();
         }
-      } else if (behavior === 'chase_yarn_toy' && livingEnv.yarn.active) {
-        const desired = Math.max(b.minX, Math.min(b.maxX, livingEnv.yarn.x - catW / 2));
+      } else if (behavior === 'chase_yarn_toy' && yarnObj.active) {
+        const desired = Math.max(b.minX, Math.min(b.maxX, yarnObj.x - catW / 2));
         const dx = desired - catX;
         if (Math.abs(dx) > 16) {
           desiredVx = Math.sign(dx) * moveSpeed;
@@ -2677,6 +2733,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     roamEnabled = !roamEnabled;
     try { localStorage.setItem(ROAM_KEY, roamEnabled ? '1' : '0'); } catch {}
     updateRoamBtnUI();
+    notifyUi();
     narrate(roamEnabled ? '🐾 Roam & cursor chase ON!' : '🐾 Stay mode ON — peaceful loaf.', 'idle');
   }
   roamToggleBtn?.addEventListener('click', toggleRoam);
@@ -3148,10 +3205,175 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   startRoamLoop();
 
 
+  function toggleObjectById(id: string, force?: boolean): boolean {
+    if (id === 'laser_pointer') {
+      const next = force !== undefined ? force : !laserActive;
+      setLaserActive(next);
+      return laserActive;
+    }
+    if (id === 'yarn_ball') {
+      toggleYarnBall(force);
+      notifyUi();
+      return yarnObj.active;
+    }
+    if (id === 'paper_box') {
+      const on = objectRegistry.toggle('paper_box', force);
+      if (on) {
+        soundTactile.playChirp();
+        narrate('📦 Paper Box dropped! If I fits, I sits…', 'happy');
+        if (!_isWindowOpen() && onGround) startBehavior('box_sit');
+      } else {
+        if (behavior === 'box_sit') behavior = 'idle';
+        narrate('📦 Paper Box tucked away.', 'idle');
+      }
+      notifyUi();
+      return on;
+    }
+    if (id === 'feather_wand') {
+      const on = objectRegistry.toggle('feather_wand', force);
+      if (on) {
+        if (laserActive) setLaserActive(false);
+        soundTactile.playChirp();
+        narrate('🪶 Feather Wand ON! Wave your mouse for springy leaps!', 'happy');
+      } else {
+        if (behavior === 'chase_feather') behavior = 'idle';
+        narrate('🪶 Feather Wand put away.', 'idle');
+      }
+      notifyUi();
+      return on;
+    }
+    if (id === 'catnip') {
+      catnipObj.drop(
+        Math.max(90, Math.min((window.innerWidth || 1280) - 90, catX + catW * 0.5)),
+        floorY() + catH - 10
+      );
+      objectRegistry.emit();
+      soundTactile.playChirp();
+      narrate('🌿 Catnip pinch dropped! *euphoric wiggle!*', 'happy');
+      startBehavior('catnip_bliss');
+      notifyUi();
+      return true;
+    }
+    const res = objectRegistry.toggle(id, force);
+    notifyUi();
+    return res;
+  }
+
+  function refillFoodAction() {
+    care.food = 100;
+    care.lastTick = Date.now();
+    saveCare();
+    syncCareUI(true);
+    notifyUi();
+    showEmote('🐟 *refilled!*', 1400);
+    if (isChatArenaActive() || !_isWindowOpen()) startBehavior('eat');
+  }
+
+  function refillWaterAction() {
+    care.water = 100;
+    care.lastTick = Date.now();
+    saveCare();
+    syncCareUI(true);
+    notifyUi();
+    showEmote('💧 *fresh water!*', 1400);
+    if (isChatArenaActive() || !_isWindowOpen()) startBehavior('drink');
+  }
+
+  function cleanLitterAction() {
+    care.litter = 100;
+    care.lastTick = Date.now();
+    saveCare();
+    syncCareUI(true);
+    notifyUi();
+    showEmote('✨ *sparkling clean!*', 1500);
+    if (behavior === 'mad_demand') startBehavior('happy');
+  }
+
+  const ARENA_TRICKS: CatBehavior[] = ['thinking', 'blep', 'show_beans', 'tail_chase', 'yawn', 'airplane_ears', 'radar_ears', 'spready_toes', 'belly_trap', 'ear_wash', 'stretch', 'crab_walk', 'croissant_nap', 'chin_rub', 'lip_lick'];
+
+  const uiPanelCleanups: Array<() => void> = [];
+
   let destroyed = false;
   return {
     apiVersion: 1,
     bodyLang,
+    objects: objectRegistry,
+    getName: () => getCatName(),
+    setName: (name: string) => setCatName(name),
+    subscribe: (cb: () => void) => {
+      uiListeners.add(cb);
+      return () => uiListeners.delete(cb);
+    },
+    mountCareDock: (container: HTMLElement | null) => {
+      const cleanup = mountCareDockPanel(container, {
+        objects: objectRegistry,
+        isCareDockOn: () => careDockOn,
+        getCareLevels: () => ({ food: care.food, water: care.water, litter: care.litter }),
+        refillFood: refillFoodAction,
+        refillWater: refillWaterAction,
+        cleanLitter: cleanLitterAction,
+        toggleObject: (id: string) => toggleObjectById(id),
+        subscribe: (cb) => { uiListeners.add(cb); return () => uiListeners.delete(cb); },
+      });
+      uiPanelCleanups.push(cleanup);
+      return cleanup;
+    },
+    mountTrickBar: (container: HTMLElement | null) => {
+      const cleanup = mountTrickBarPanel(container, {
+        startBehavior: (act: string) => {
+          if (isChatArenaActive() || !_isWindowOpen()) startBehavior(act as CatBehavior);
+          else playSpecificTrick(act as CatBehavior);
+        },
+        playArenaRandomTrick: () => {
+          const pick = ARENA_TRICKS[Math.floor(Math.random() * ARENA_TRICKS.length)];
+          if (isChatArenaActive() || !_isWindowOpen()) startBehavior(pick);
+          else playSpecificTrick(pick);
+        },
+      });
+      uiPanelCleanups.push(cleanup);
+      return cleanup;
+    },
+    mountConfigPanel: (container: HTMLElement | null, panelOpts?: ConfigPanelOptions) => {
+      const cleanup = mountConfigPanel(
+        container,
+        {
+          objects: objectRegistry,
+          getName: () => getCatName(),
+          setName: (n: string) => setCatName(n),
+          isCareDockOn: () => careDockOn,
+          toggleCareDock: () => {
+            careDockOn = !careDockOn;
+            try { localStorage.setItem(CARE_DOCK_KEY, careDockOn ? '1' : '0'); } catch {}
+            applyCareDockUI();
+            if (!careDockOn && behavior === 'mad_demand') startBehavior('idle');
+            narrate(careDockOn ? '🐾 Care Dock ON (Food, Water & Litter active!)' : '🐾 Care Dock hidden.', 'idle');
+          },
+          isRoamEnabled: () => roamEnabled,
+          toggleRoam: () => toggleRoam(),
+          isSoundEnabled: () => soundTactile.isEnabled(),
+          toggleSound: () => {
+            const next = soundTactile.setEnabled(!soundTactile.isEnabled());
+            if (next) soundTactile.playChirp();
+            notifyUi();
+            narrate(next ? '🔊 Soft cat purrs & chirps enabled!' : '🔇 Cat sounds muted.', 'idle');
+          },
+          getSizeLabel: () => SIZE_PRESETS[sizeIdx]?.label || 'M',
+          stepSize: (delta: -1 | 1) => {
+            sizeIdx = Math.max(0, Math.min(SIZE_PRESETS.length - 1, sizeIdx + delta));
+            try { localStorage.setItem(CAT_SIZE_KEY, String(SIZE_PRESETS[sizeIdx].h)); } catch {}
+            applyCatSize();
+          },
+          getEnergy: () => energy,
+          playSpecificTrick: (act: string) => playSpecificTrick(act as CatBehavior),
+          playRandomTrick,
+          toggleObject: (id: string) => toggleObjectById(id),
+          subscribe: (cb) => { uiListeners.add(cb); return () => uiListeners.delete(cb); },
+        },
+        panelOpts
+      );
+      uiPanelCleanups.push(cleanup);
+      return cleanup;
+    },
     syncArena: (preservePos = false) => syncArenaConfinement(preservePos),
     applyCareDockUI,
     syncCareUI: (force = false) => syncCareUI(force),
@@ -3267,6 +3489,10 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       destroyed = true;
       clearGuideRing();
       stopRoamLoop();
+      objectRegistry.destroy();
+      for (const fn of uiPanelCleanups) { try { fn(); } catch {} }
+      uiPanelCleanups.length = 0;
+      uiListeners.clear();
       for (const id of [
         'fa-launcher', 'fa-paw-trail', 'fa-scratch-layer', 'fa-yarn-ball',
         'fa-box-prop', 'fa-feather-prop', 'fa-catnip-prop', 'fa-cup-prop',

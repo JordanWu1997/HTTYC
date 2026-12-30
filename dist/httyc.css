@@ -1525,3 +1525,324 @@ html.dark .fa-paw-print {
   animation: care-alert-pulse 1.15s ease-in-out infinite;
 }
 
+
+/* HTTYC (How To Train Your Cat) — Framework-Free Mountable UI Components & Object Layer CSS */
+
+.httyc-objects-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 26;
+  overflow: visible;
+}
+
+.httyc-interactive-obj {
+  pointer-events: auto !important;
+}
+
+/* Corner Care & Objects Dock (mounts inside chat arena or standalone playground!) */
+.httyc-care-dock {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  pointer-events: auto;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--line, #e4dfd6) 85%, transparent);
+  background: color-mix(in srgb, var(--card, #fffefa) 80%, transparent);
+  backdrop-filter: blur(4px);
+  padding: 0.25rem;
+  user-select: none;
+}
+.httyc-care-dock.hidden { display: none !important; }
+.httyc-care-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.httyc-care-btn {
+  height: 1.5rem;
+  width: 1.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line, #e4dfd6);
+  background: color-mix(in srgb, var(--surface, #f2eee5) 90%, transparent);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  font-size: 11px;
+  color: var(--ink, #20201e);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.httyc-care-btn:hover { border-color: var(--accent, #a34e37); }
+.httyc-care-btn.is-active {
+  border-color: var(--accent, #a34e37);
+  background: var(--accent-tint, #f6ebe6);
+}
+.httyc-care-svg { width: 0.875rem; height: 0.75rem; display: block; }
+.httyc-care-bar-track {
+  width: 1rem;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--line, #e4dfd6);
+  overflow: hidden;
+  display: block;
+}
+.httyc-care-bar-fill {
+  display: block;
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+/* 1-Tap Trick Bar (mounts below arena or in standalone playground) */
+.httyc-trick-bar {
+  padding: 0.25rem 0.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--line, #e4dfd6) 70%, transparent);
+  background: color-mix(in srgb, var(--surface, #f2eee5) 65%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 10.5px;
+}
+.httyc-trick-bar::-webkit-scrollbar { display: none; }
+.httyc-trick-chip {
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line, #e4dfd6);
+  background: var(--card, #fffefa);
+  color: var(--text, #3e3e39);
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 10.5px;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.httyc-trick-chip:hover {
+  border-color: var(--accent, #a34e37);
+  color: var(--ink, #20201e);
+}
+.httyc-trick-chip-accent {
+  margin-left: auto;
+  border-color: var(--accent-soft, #c7775e);
+  background: var(--accent-tint, #f6ebe6);
+  color: var(--accent, #a34e37);
+  font-weight: 600;
+}
+.httyc-trick-label { display: none; }
+@media (min-width: 640px) {
+  .httyc-trick-label { display: inline; }
+}
+
+/* Full Mountable HTTYC Configuration Panel (used on /kitty/, Chat Settings, and Standalone Playground!) */
+.httyc-cfg-root {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  font-size: 0.75rem;
+  color: var(--ink, #20201e);
+  width: 100%;
+}
+.httyc-cfg-card {
+  border-radius: 1rem;
+  border: 1px solid var(--line, #e4dfd6);
+  background: color-mix(in srgb, var(--surface, #f2eee5) 75%, transparent);
+  overflow: hidden;
+}
+.httyc-cfg-summary {
+  padding: 0.75rem 0.875rem;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--ink, #20201e);
+  user-select: none;
+}
+.httyc-cfg-summary::-webkit-details-marker { display: none; }
+.httyc-cfg-summary:hover { background: var(--surface, #f2eee5); }
+.httyc-cfg-body {
+  padding: 0.625rem 0.875rem 0.875rem;
+  border-top: 1px solid var(--line, #e4dfd6);
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.httyc-cfg-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.httyc-cfg-input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line-strong, #cfc8bc);
+  background: var(--card, #fffefa);
+  color: var(--ink, #20201e);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+}
+@media (min-width: 640px) {
+  .httyc-cfg-input { font-size: 0.75rem; }
+}
+.httyc-cfg-input:focus {
+  outline: none;
+  border-color: var(--accent, #a34e37);
+}
+.httyc-cfg-btn {
+  border-radius: 0.6rem;
+  border: 1px solid var(--line, #e4dfd6);
+  background: var(--card, #fffefa);
+  color: var(--ink, #20201e);
+  padding: 0.375rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.httyc-cfg-btn:hover { border-color: var(--accent, #a34e37); }
+.httyc-cfg-btn-primary {
+  background: var(--accent, #a34e37);
+  border-color: transparent;
+  color: #ffffff;
+}
+html.dark .httyc-cfg-btn-primary,
+[data-httyc-theme="dark"] .httyc-cfg-btn-primary { color: #141413; }
+.httyc-cfg-btn.is-active {
+  border-color: var(--accent, #a34e37);
+  background: var(--accent-tint, #f6ebe6);
+  color: var(--accent, #a34e37);
+}
+.httyc-cfg-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+@media (min-width: 640px) {
+  .httyc-cfg-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.httyc-cfg-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+.httyc-cfg-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+@media (min-width: 480px) {
+  .httyc-cfg-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.httyc-cfg-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line, #e4dfd6);
+  background: var(--card, #fffefa);
+  padding: 0.5rem 0.75rem;
+}
+.httyc-cfg-stepper {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line, #e4dfd6);
+  background: var(--surface, #f2eee5);
+  overflow: hidden;
+}
+.httyc-cfg-stepper button {
+  border: 0;
+  background: transparent;
+  color: var(--ink, #20201e);
+  padding: 0.25rem 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.httyc-cfg-stepper button:hover { background: var(--card, #fffefa); }
+.httyc-cfg-stepper span {
+  padding: 0 0.55rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.httyc-cfg-energy-track {
+  height: 0.625rem;
+  width: 100%;
+  border-radius: 9999px;
+  background: var(--card, #fffefa);
+  border: 1px solid var(--line, #e4dfd6);
+  overflow: hidden;
+}
+.httyc-cfg-energy-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: #67c296;
+  transition: width 0.3s ease;
+}
+.httyc-cfg-objects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.httyc-cfg-obj-btn {
+  border-radius: 0.55rem;
+  border: 1px solid var(--accent-soft, #c7775e);
+  background: var(--accent-tint, #f6ebe6);
+  color: var(--accent, #a34e37);
+  padding: 0.3rem 0.55rem;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+.httyc-cfg-obj-btn:hover { opacity: 0.9; }
+.httyc-cfg-obj-btn.is-active {
+  background: var(--accent, #a34e37);
+  color: #ffffff;
+  border-color: transparent;
+}
+html.dark .httyc-cfg-obj-btn.is-active,
+[data-httyc-theme="dark"] .httyc-cfg-obj-btn.is-active { color: #141413; }
+.httyc-cfg-obj-desktop { display: none; }
+@media (min-width: 640px) {
+  .httyc-cfg-obj-desktop { display: inline-flex; }
+}
+.httyc-cfg-subhead {
+  margin: 0.25rem 0 0;
+  font-size: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted, #67655f);
+}
+.httyc-cfg-act-btn {
+  border-radius: 0.7rem;
+  border: 1px solid var(--line, #e4dfd6);
+  background: var(--card, #fffefa);
+  color: var(--ink, #20201e);
+  padding: 0.375rem 0.5rem;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 0.15s ease;
+}
+.httyc-cfg-act-btn:hover { border-color: var(--accent, #a34e37); }

@@ -5,9 +5,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { apiVersion, PhysicsEngine, PHYSICS, NavigationSystem, HttycLlmClient, parseOpenAiSseLine } = await import(
-  path.join(ROOT, 'dist/httyc.es.js')
-);
+const {
+  apiVersion,
+  PhysicsEngine,
+  PHYSICS,
+  NavigationSystem,
+  HttycLlmClient,
+  parseOpenAiSseLine,
+  ObjectRegistry,
+  createDefaultObjectRegistry,
+  PaperBoxObject,
+  YarnBallObject,
+} = await import(path.join(ROOT, 'dist/httyc.es.js'));
 
 test('HTTYC SDK exports apiVersion 1', () => {
   assert.equal(apiVersion, 1);
@@ -55,6 +64,48 @@ test('NavigationSystem rejects unreachable high platforms', () => {
   };
   const plan = nav.planPlatformHop(body, [impossible]);
   assert.equal(plan, null);
+});
+
+test('ObjectRegistry manages self-contained PaperBoxObject and YarnBallObject independently of host DOM', () => {
+  const { registry, box, yarn } = createDefaultObjectRegistry();
+  const ids = registry.list().map((o) => o.id);
+  assert.ok(ids.includes('paper_box') && ids.includes('yarn_ball') && ids.includes('feather_wand') && ids.includes('catnip') && ids.includes('laser_pointer'));
+
+  // Toggle & step PaperBoxObject under gravity cleanly with zero DOM mounted
+  box.active = true;
+  box.y = 100;
+  box.vy = 0;
+  box.onGround = false;
+  for (let i = 0; i < 60; i++) registry.stepAll(1 / 60, []);
+  assert.ok(box.y > 100, 'PaperBoxObject falls downward under gravity');
+  assert.equal(box.onGround, true, 'PaperBoxObject lands on floor');
+
+  // Toggle & bat YarnBallObject
+  yarn.active = true;
+  yarn.x = 200;
+  yarn.y = 200;
+  yarn.bat(1, 1);
+  assert.ok(yarn.vx > 0 && yarn.vy < 0, 'YarnBallObject arcs on bat impulse');
+
+  // Custom pluggable object registration works cleanly
+  const customReg = new ObjectRegistry();
+  let stepped = 0;
+  customReg.register({
+    id: 'scratching_post',
+    domId: 'httyc-post',
+    label: 'Scratching Post',
+    icon: '🪵',
+    kind: 'prop',
+    mount() {},
+    unmount() {},
+    isActive: () => true,
+    toggle: () => true,
+    step() { stepped++; },
+    getPosition: () => ({ x: 50, y: 50 }),
+  });
+  customReg.stepAll(1 / 60, []);
+  assert.equal(stepped, 1);
+  assert.ok(new PaperBoxObject().id === 'paper_box' && new YarnBallObject().id === 'yarn_ball');
 });
 
 test('parseOpenAiSseLine handles deltas, comments, and [DONE]', () => {
