@@ -85,7 +85,7 @@ export interface HttycHandle {
   setCursorTrackEnabled(on: boolean): void;
   toggleObject(id: string, force?: boolean): boolean;
   subscribe(cb: () => void): () => void;
-  mountPlaygroundArena(container: HTMLElement | null): () => void;
+  mountPlaygroundArena(container: HTMLElement | null, arenaOpts?: { load3DRenderer?: () => Promise<any> }): () => void;
   mountConfigPanel(container: HTMLElement | null, panelOpts?: ConfigPanelOptions): () => void;
   mountCareDock(container: HTMLElement | null): () => void;
   mountTrickBar(container: HTMLElement | null): () => void;

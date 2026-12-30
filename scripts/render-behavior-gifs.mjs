@@ -222,9 +222,13 @@ const STUDIO_HTML = `<!doctype html>
       }
     };
     window.stepMotion = (motion, t) => {
-      // Subtle natural procedural tail & 2.5D motion trajectories per frame t in [0, 1)
+      // Subtle natural procedural tail + Live2D-style 2.5D multi-layer depth parallax per frame t in [0, 1)
       const tailDeg = Math.round(Math.sin(t * Math.PI * 2) * 11);
+      const px = (Math.sin(t * Math.PI * 2) * 2.1).toFixed(2);
+      const py = (Math.cos(t * Math.PI * 2) * 0.9).toFixed(2);
       launcher.style.setProperty('--tail-angle', tailDeg + 'deg');
+      launcher.style.setProperty('--px', px + 'px');
+      launcher.style.setProperty('--py', py + 'px');
       if (motion === 'walk') {
         const dx = Math.round(Math.sin(t * Math.PI * 2) * 14);
         launcher.style.left = (34 + dx) + 'px';

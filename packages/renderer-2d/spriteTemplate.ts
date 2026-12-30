@@ -31,15 +31,45 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
         class="cat-sprite httyc-svg-fill"
         aria-hidden="true"
       >
-        <!-- 2.5D Radial Contact Shadow & Sunbeam Light Cone -->
+        <!-- 2.5D Volumetric Fur Gradients, Eye Glass Domes, Contact Shadow & Sunbeam Light Cone -->
         <defs>
           <radialGradient id="httycShadowGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="rgba(26,22,18,0.34)" />
-            <stop offset="68%" stop-color="rgba(26,22,18,0.16)" />
+            <stop offset="0%" stop-color="rgba(26,22,18,0.38)" />
+            <stop offset="66%" stop-color="rgba(26,22,18,0.18)" />
             <stop offset="100%" stop-color="rgba(26,22,18,0)" />
           </radialGradient>
+          <radialGradient id="httycNeckAoGrad" cx="50%" cy="40%" r="55%">
+            <stop offset="0%" stop-color="rgba(42,30,22,0.28)" />
+            <stop offset="70%" stop-color="rgba(42,30,22,0.11)" />
+            <stop offset="100%" stop-color="rgba(42,30,22,0)" />
+          </radialGradient>
+          <radialGradient id="httycCreamGrad" cx="35%" cy="26%" r="72%">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="58%" stop-color="#fff8ec" />
+            <stop offset="100%" stop-color="#e3d5be" />
+          </radialGradient>
+          <radialGradient id="httycObsidianGrad" cx="34%" cy="24%" r="72%">
+            <stop offset="0%" stop-color="#35322e" />
+            <stop offset="55%" stop-color="#191817" />
+            <stop offset="100%" stop-color="#0b0a0a" />
+          </radialGradient>
+          <radialGradient id="httycGingerGrad" cx="34%" cy="25%" r="72%">
+            <stop offset="0%" stop-color="#e4814c" />
+            <stop offset="60%" stop-color="#c9673b" />
+            <stop offset="100%" stop-color="#964622" />
+          </radialGradient>
+          <radialGradient id="httycCharcoalGrad" cx="34%" cy="25%" r="72%">
+            <stop offset="0%" stop-color="#3e3a36" />
+            <stop offset="60%" stop-color="#252321" />
+            <stop offset="100%" stop-color="#141312" />
+          </radialGradient>
+          <radialGradient id="httycAmberEyeGrad" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#ffeb8a" />
+            <stop offset="55%" stop-color="#f2b932" />
+            <stop offset="100%" stop-color="#b86c08" />
+          </radialGradient>
           <linearGradient id="httycSunbeamGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="rgba(255,214,102,0.36)" />
+            <stop offset="0%" stop-color="rgba(255,214,102,0.38)" />
             <stop offset="100%" stop-color="rgba(255,214,102,0)" />
           </linearGradient>
         </defs>
@@ -96,12 +126,14 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
               <circle cx="53.2" cy="30.5" r="1.5" fill="#e69cac" />
             </g>
 
-            <!-- Slender Seated Torso & Chest -->
-            <ellipse class="httyc-coat-dark" cx="38" cy="55" rx="13.2" ry="14" fill="#171616" stroke="#3b3732" stroke-width="1.2" />
+            <!-- Slender Seated Torso & Chest (2.5D Volumetric Fur Gradient + Cast Neck AO Shadow!) -->
+            <ellipse class="httyc-coat-dark" cx="38" cy="55" rx="13.2" ry="14" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" />
             <g class="httyc-coat-light">
-              <ellipse cx="38" cy="55" rx="13.2" ry="14" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1.2" />
-              <path d="M41 44 C48 46, 52 52, 51 58 C47 58, 42 55, 41 50 Z" fill="#c9673b" />
+              <ellipse cx="38" cy="55" rx="13.2" ry="14" fill="url(#httycCreamGrad)" stroke="#cfc5b7" stroke-width="1.2" />
+              <path d="M41 44 C48 46, 52 52, 51 58 C47 58, 42 55, 41 50 Z" fill="url(#httycGingerGrad)" />
             </g>
+            <!-- 2.5D Cast Shadow from Head onto Upper Chest -->
+            <ellipse class="cat-neck-ao" cx="38" cy="46.2" rx="11.2" ry="4.4" fill="url(#httycNeckAoGrad)" />
 
             <!-- Left & Right Front Legs + Cute Rounded Kitty Paws (grounded at y=72!) -->
             <g class="cat-paw-l">
@@ -223,48 +255,57 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
               <circle cx="54" cy="66" r="2.2" fill="#f09bb0" />
             </g>
 
-            <!-- Head Group -->
+            <!-- Head Group (True 2.5D Multi-Layer Depth Parallax: Back Ears < Mid Head < Face/Eyes < Closest Muzzle!) -->
             <g class="cat-head-group">
+              <g class="cat-depth-back">
               <g class="cat-ears-normal">
                 <g class="cat-ear-twitch">
-                  <path class="httyc-coat-dark" d="M23 28 L20 11 L33 21 Z" fill="#171616" stroke="#3b3732" stroke-width="1.2" stroke-linejoin="round" />
-                  <path class="httyc-coat-light" d="M23 28 L20 11 L33 21 Z" fill="#262422" stroke="#cfc5b7" stroke-width="1.1" stroke-linejoin="round" />
+                  <path class="httyc-coat-dark" d="M23 28 L20 11 L33 21 Z" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" stroke-linejoin="round" />
+                  <path class="httyc-coat-light" d="M23 28 L20 11 L33 21 Z" fill="url(#httycCharcoalGrad)" stroke="#cfc5b7" stroke-width="1.1" stroke-linejoin="round" />
                   <path class="httyc-coat-dark" d="M24 25 L22.5 14.5 L30.5 21 Z" fill="#784b54" />
                   <path class="httyc-coat-light" d="M24 25 L22.5 14.5 L30.5 21 Z" fill="#e8a8a8" />
                 </g>
                 <g class="cat-ear-twitch-r">
-                  <path class="httyc-coat-dark" d="M52 28 L55 11 L42 21 Z" fill="#171616" stroke="#3b3732" stroke-width="1.2" stroke-linejoin="round" />
-                  <path class="httyc-coat-light" d="M52 28 L55 11 L42 21 Z" fill="#c9673b" stroke="#cfc5b7" stroke-width="1.1" stroke-linejoin="round" />
+                  <path class="httyc-coat-dark" d="M52 28 L55 11 L42 21 Z" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" stroke-linejoin="round" />
+                  <path class="httyc-coat-light" d="M52 28 L55 11 L42 21 Z" fill="url(#httycGingerGrad)" stroke="#cfc5b7" stroke-width="1.1" stroke-linejoin="round" />
                   <path class="httyc-coat-dark" d="M51 25 L52.5 14.5 L44.5 21 Z" fill="#784b54" />
                   <path class="httyc-coat-light" d="M51 25 L52.5 14.5 L44.5 21 Z" fill="#e8a8a8" />
                 </g>
               </g>
               <g class="cat-ears-flat httyc-hidden">
-                <path class="httyc-coat-dark" d="M25 27 L10 22 L28 21 Z" fill="#171616" stroke="#3b3732" stroke-width="1.2" stroke-linejoin="round" />
-                <path class="httyc-coat-light" d="M25 27 L10 22 L28 21 Z" fill="#262422" stroke="#cfc5b7" stroke-width="1.1" stroke-linejoin="round" />
-                <path class="httyc-coat-dark" d="M50 27 L65 22 L47 21 Z" fill="#171616" stroke="#3b3732" stroke-width="1.2" stroke-linejoin="round" />
-                <path class="httyc-coat-light" d="M50 27 L65 22 L47 21 Z" fill="#c9673b" stroke="#cfc5b7" stroke-width="1.1" stroke-linejoin="round" />
+                <path class="httyc-coat-dark" d="M25 27 L10 22 L28 21 Z" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" stroke-linejoin="round" />
+                <path class="httyc-coat-light" d="M25 27 L10 22 L28 21 Z" fill="url(#httycCharcoalGrad)" stroke="#cfc5b7" stroke-width="1.1" stroke-linejoin="round" />
+                <path class="httyc-coat-dark" d="M50 27 L65 22 L47 21 Z" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" stroke-linejoin="round" />
+                <path class="httyc-coat-light" d="M50 27 L65 22 L47 21 Z" fill="url(#httycGingerGrad)" stroke="#cfc5b7" stroke-width="1.1" stroke-linejoin="round" />
+              </g>
               </g>
 
-              <ellipse class="httyc-coat-dark" cx="37.5" cy="32" rx="16.5" ry="13.5" fill="#171616" stroke="#3b3732" stroke-width="1.2" />
+              <ellipse class="httyc-coat-dark" cx="37.5" cy="32" rx="16.5" ry="13.5" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" />
               <g class="httyc-coat-light">
-                <ellipse cx="37.5" cy="32" rx="16.5" ry="13.5" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1.2" />
-                <path d="M22 27 C24 20, 31 18, 35 20 C33 26, 27 29, 22 29 Z" fill="#262422" />
-                <path d="M40 19.5 C46 19, 52 23, 53.5 30 C49 32, 43 29, 41 24 Z" fill="#c9673b" />
+                <ellipse cx="37.5" cy="32" rx="16.5" ry="13.5" fill="url(#httycCreamGrad)" stroke="#cfc5b7" stroke-width="1.2" />
+                <path d="M22 27 C24 20, 31 18, 35 20 C33 26, 27 29, 22 29 Z" fill="url(#httycCharcoalGrad)" />
+                <path d="M40 19.5 C46 19, 52 23, 53.5 30 C49 32, 43 29, 41 24 Z" fill="url(#httycGingerGrad)" />
               </g>
+              <!-- Soft 2.5D Lower Chin Shading Arc -->
+              <path d="M25 40.5 Q37.5 45.8 50 40.5" fill="none" stroke="rgba(82,62,44,0.16)" stroke-width="2.2" stroke-linecap="round" />
 
-              <!-- Lightweight Yellow Eye Glow (zero SVG filter!) -->
+              <g class="cat-depth-face">
+              <!-- Rosy Soft Cheek Blush -->
+              <ellipse cx="26.5" cy="37.4" rx="2.7" ry="1.4" fill="#f29cb0" opacity="0.34" />
+              <ellipse cx="48.5" cy="37.4" rx="2.7" ry="1.4" fill="#f29cb0" opacity="0.34" />
+
+              <!-- Volumetric Glassy Amber Cat Eyes (zero expensive SVG filter!) -->
               <g class="cat-eyes-open">
                 <ellipse class="httyc-coat-dark" cx="30.5" cy="32" rx="6.6" ry="6.8" fill="#f9cf4a" opacity="0.22" />
                 <ellipse class="httyc-coat-dark" cx="44.5" cy="32" rx="6.6" ry="6.8" fill="#f9cf4a" opacity="0.22" />
-                <ellipse class="httyc-coat-dark" cx="30.5" cy="32" rx="5.2" ry="5.6" fill="#f9cf4a" />
-                <ellipse class="httyc-coat-light" cx="30.5" cy="32" rx="5.2" ry="5.6" fill="#eab02d" />
-                <ellipse class="httyc-coat-dark" cx="44.5" cy="32" rx="5.2" ry="5.6" fill="#f9cf4a" />
-                <ellipse class="httyc-coat-light" cx="44.5" cy="32" rx="5.2" ry="5.6" fill="#eab02d" />
+                <ellipse cx="30.5" cy="32" rx="5.2" ry="5.6" fill="url(#httycAmberEyeGrad)" />
+                <ellipse cx="44.5" cy="32" rx="5.2" ry="5.6" fill="url(#httycAmberEyeGrad)" />
                 <ellipse class="cat-pupil" cx="30.8" cy="32.2" rx="2.7" ry="4.2" fill="#111010" />
                 <ellipse class="cat-pupil" cx="44.2" cy="32.2" rx="2.7" ry="4.2" fill="#111010" />
-                <circle cx="29" cy="29.8" r="1.45" fill="#ffffff" />
-                <circle cx="42.4" cy="29.8" r="1.45" fill="#ffffff" />
+                <circle cx="28.8" cy="29.7" r="1.55" fill="#ffffff" />
+                <circle cx="42.2" cy="29.7" r="1.55" fill="#ffffff" />
+                <circle cx="31.8" cy="34.4" r="0.7" fill="#fff8d6" opacity="0.85" />
+                <circle cx="45.2" cy="34.4" r="0.7" fill="#fff8d6" opacity="0.85" />
                 <path d="M25.6 29.6 Q23.8 27.6 22.8 28.4" fill="none" stroke="#111010" stroke-width="1.3" stroke-linecap="round" class="httyc-stroke-whisker" />
                 <path d="M49.4 29.6 Q51.2 27.6 52.2 28.4" fill="none" stroke="#111010" stroke-width="1.3" stroke-linecap="round" class="httyc-stroke-whisker" />
               </g>
@@ -273,6 +314,7 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
                 <path d="M40 32.5 Q44.5 36.2 49 32.5" fill="none" stroke="#f9cf4a" stroke-width="1.8" stroke-linecap="round" class="httyc-coat-dark" />
                 <path d="M26 32.5 Q30.5 36.2 35 32.5" fill="none" stroke="#3b3732" stroke-width="1.8" stroke-linecap="round" class="httyc-coat-light" />
                 <path d="M40 32.5 Q44.5 36.2 49 32.5" fill="none" stroke="#3b3732" stroke-width="1.8" stroke-linecap="round" class="httyc-coat-light" />
+              </g>
               </g>
 
               <!-- Mad / Grumpy Red Glow + Angry Eyebrows + 💢 (when food/water empty or litter dirty!) -->
@@ -355,6 +397,7 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
               <!-- Subtle 2.5D Volumetric Fur Rim Highlight on Crown -->
               <path d="M27 23 Q37.5 18.5 48 23" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity="0.22" />
 
+              <g class="cat-depth-muzzle">
               <path d="M36 36.6 L39 36.6 L37.5 38.4 Z" fill="#e39aa8" />
               <path class="cat-mouth-normal httyc-stroke-mouth" d="M34.2 39.2 Q36 41 37.5 38.6 Q39 41 40.8 39.2" fill="none" stroke="#5a554f" stroke-width="1.1" stroke-linecap="round" />
               <!-- Cute Rapid Chattering Mouth (Ekekek — no angry fangs!) -->
@@ -383,6 +426,7 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
                 <line x1="25.5" y1="38.2" x2="17.5" y2="39.2" />
                 <line x1="49.5" y1="36.2" x2="58" y2="34.8" />
                 <line x1="49.5" y1="38.2" x2="57.5" y2="39.2" />
+              </g>
               </g>
               <!-- Subtle 2.5D Volumetric Crown Highlight (Side View) -->
               <path d="M59 23 Q68.5 19.5 77 24" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity="0.22" />
@@ -425,12 +469,12 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
               <rect class="httyc-coat-light" x="55" y="50" width="7" height="22" rx="3.5" fill="#eae1d2" stroke="#cfc5b7" stroke-width="1" />
             </g>
 
-            <!-- Soft Plump Bean-Shaped Kitten Body -->
-            <path class="httyc-coat-dark" d="M24 51 C24 38, 36 37, 48 39 C58 40, 65 44, 65 53 C65 60, 56 62, 45 61 C33 61, 24 59, 24 51 Z" fill="#171616" stroke="#3b3732" stroke-width="1.2" />
+            <!-- Soft Plump Bean-Shaped Kitten Body (2.5D Volumetric Fur Gradient!) -->
+            <path class="httyc-coat-dark" d="M24 51 C24 38, 36 37, 48 39 C58 40, 65 44, 65 53 C65 60, 56 62, 45 61 C33 61, 24 59, 24 51 Z" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" />
             <g class="httyc-coat-light">
-              <path d="M24 51 C24 38, 36 37, 48 39 C58 40, 65 44, 65 53 C65 60, 56 62, 45 61 C33 61, 24 59, 24 51 Z" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1.2" />
-              <path d="M28 43 C35 38, 45 39, 47 47 C41 53, 30 52, 26 48 Z" fill="#c9673b" />
-              <path d="M45 42 C53 41, 60 44, 60 51 C55 55, 48 53, 45 49 Z" fill="#262422" />
+              <path d="M24 51 C24 38, 36 37, 48 39 C58 40, 65 44, 65 53 C65 60, 56 62, 45 61 C33 61, 24 59, 24 51 Z" fill="url(#httycCreamGrad)" stroke="#cfc5b7" stroke-width="1.2" />
+              <path d="M28 43 C35 38, 45 39, 47 47 C41 53, 30 52, 26 48 Z" fill="url(#httycGingerGrad)" />
+              <path d="M45 42 C53 41, 60 44, 60 51 C55 55, 48 53, 45 49 Z" fill="url(#httycCharcoalGrad)" />
             </g>
 
             <!-- NEAR HIND PAW (deep hip anchor + grounded at y=72.5!) -->
@@ -458,12 +502,12 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
               <path class="httyc-coat-dark" d="M57.5 23 L58 14 L65 20 Z" fill="#784b54" />
               <path class="httyc-coat-light" d="M57.5 23 L58 14 L65 20 Z" fill="#f0b0b8" />
 
-              <!-- Plump Soft Rounded Head & Cheek -->
-              <ellipse class="httyc-coat-dark" cx="68.5" cy="33.5" rx="16.5" ry="14" fill="#171616" stroke="#3b3732" stroke-width="1.2" />
+              <!-- Plump Soft Rounded Head & Cheek (Volumetric 2.5D Fur!) -->
+              <ellipse class="httyc-coat-dark" cx="68.5" cy="33.5" rx="16.5" ry="14" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" />
               <g class="httyc-coat-light">
-                <ellipse cx="68.5" cy="33.5" rx="16.5" ry="14" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1.2" />
-                <path d="M54 27 C59 20, 70 19, 76 24 C71 29, 61 30, 54 29 Z" fill="#c9673b" />
-                <path d="M52 33 C52 27, 56 24, 61 25 C59 31, 56 35, 53 36 Z" fill="#262422" />
+                <ellipse cx="68.5" cy="33.5" rx="16.5" ry="14" fill="url(#httycCreamGrad)" stroke="#cfc5b7" stroke-width="1.2" />
+                <path d="M54 27 C59 20, 70 19, 76 24 C71 29, 61 30, 54 29 Z" fill="url(#httycGingerGrad)" />
+                <path d="M52 33 C52 27, 56 24, 61 25 C59 31, 56 35, 53 36 Z" fill="url(#httycCharcoalGrad)" />
               </g>
 
               <!-- Rosy Soft Cheek Blush -->
@@ -524,12 +568,12 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
               <rect class="httyc-coat-light" x="56" y="50" width="7" height="22" rx="3.5" fill="#eae1d2" stroke="#cfc5b7" stroke-width="1" />
             </g>
 
-            <!-- Plump 3/4 Kitten Body -->
-            <path class="httyc-coat-dark" d="M27 51 C27 39, 39 38, 50 40 C59 41, 65 45, 65 53 C65 60, 56 62, 46 61 C35 61, 27 59, 27 51 Z" fill="#171616" stroke="#3b3732" stroke-width="1.2" />
+            <!-- Plump 3/4 Kitten Body (Volumetric 2.5D Fur!) -->
+            <path class="httyc-coat-dark" d="M27 51 C27 39, 39 38, 50 40 C59 41, 65 45, 65 53 C65 60, 56 62, 46 61 C35 61, 27 59, 27 51 Z" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" />
             <g class="httyc-coat-light">
-              <path d="M27 51 C27 39, 39 38, 50 40 C59 41, 65 45, 65 53 C65 60, 56 62, 46 61 C35 61, 27 59, 27 51 Z" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1.2" />
-              <path d="M31 43 C38 39, 46 40, 48 47 C42 53, 33 52, 29 48 Z" fill="#c9673b" />
-              <path d="M46 43 C53 42, 60 45, 60 51 C56 54, 49 53, 46 49 Z" fill="#262422" />
+              <path d="M27 51 C27 39, 39 38, 50 40 C59 41, 65 45, 65 53 C65 60, 56 62, 46 61 C35 61, 27 59, 27 51 Z" fill="url(#httycCreamGrad)" stroke="#cfc5b7" stroke-width="1.2" />
+              <path d="M31 43 C38 39, 46 40, 48 47 C42 53, 33 52, 29 48 Z" fill="url(#httycGingerGrad)" />
+              <path d="M46 43 C53 42, 60 45, 60 51 C56 54, 49 53, 46 49 Z" fill="url(#httycCharcoalGrad)" />
             </g>
 
             <!-- Soft Stubby Near Legs -->
@@ -554,11 +598,11 @@ export const HTTYC_MARKUP = `  <!-- Fading Paw Prints Layer -->
               <path class="httyc-coat-dark" d="M52.5 23 L51.5 14 L59 20.5 Z" fill="#784b54" />
               <path class="httyc-coat-light" d="M52.5 23 L51.5 14 L59 20.5 Z" fill="#f0b0b8" />
 
-              <ellipse class="httyc-coat-dark" cx="64.5" cy="33" rx="16.5" ry="13.8" fill="#171616" stroke="#3b3732" stroke-width="1.2" />
+              <ellipse class="httyc-coat-dark" cx="64.5" cy="33" rx="16.5" ry="13.8" fill="url(#httycObsidianGrad)" stroke="#3b3732" stroke-width="1.2" />
               <g class="httyc-coat-light">
-                <ellipse cx="64.5" cy="33" rx="16.5" ry="13.8" fill="#fffaf0" stroke="#cfc5b7" stroke-width="1.2" />
-                <path d="M50 28 C52 21, 59 19, 63 22 C61 27, 55 29, 50 29 Z" fill="#262422" />
-                <path d="M67 21 C73 21, 79 25, 79 31 C75 32, 69 29, 67 25 Z" fill="#c9673b" />
+                <ellipse cx="64.5" cy="33" rx="16.5" ry="13.8" fill="url(#httycCreamGrad)" stroke="#cfc5b7" stroke-width="1.2" />
+                <path d="M50 28 C52 21, 59 19, 63 22 C61 27, 55 29, 50 29 Z" fill="url(#httycCharcoalGrad)" />
+                <path d="M67 21 C73 21, 79 25, 79 31 C75 32, 69 29, 67 25 Z" fill="url(#httycGingerGrad)" />
               </g>
 
               <ellipse cx="56" cy="38.5" rx="2.6" ry="1.5" fill="#f29cb0" opacity="0.4" />

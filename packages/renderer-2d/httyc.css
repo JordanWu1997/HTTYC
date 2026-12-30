@@ -319,6 +319,24 @@ html.dark .httyc-stroke-whisker,
   transition: transform 0.12s ease-out;
 }
 
+/* True Live2D-Style Multi-Layer 2.5D Depth Parallax (Ears move opposite, Eyes/Muzzle shift forward!) */
+#fa-launcher .cat-depth-back {
+  transform: translate(calc(var(--px, 0px) * -0.65), calc(var(--py, 0px) * -0.45));
+  transition: transform 0.14s ease-out;
+}
+#fa-launcher .cat-depth-face {
+  transform: translate(calc(var(--px, 0px) * 1.0), calc(var(--py, 0px) * 0.78));
+  transition: transform 0.14s ease-out;
+}
+#fa-launcher .cat-depth-muzzle {
+  transform: translate(calc(var(--px, 0px) * 1.42), calc(var(--py, 0px) * 1.05));
+  transition: transform 0.14s ease-out;
+}
+#fa-launcher .cat-neck-ao {
+  transform: translate(calc(var(--px, 0px) * 0.45), calc(var(--py, 0px) * 0.3));
+  transition: transform 0.14s ease-out;
+}
+
 #fa-launcher.cat-walking .cat-body-bob {
   animation: cat-walk-bob 0.36s ease-in-out infinite;
 }

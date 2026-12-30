@@ -123,7 +123,9 @@
         pet.showEmote('meow~ (apiVersion ' + apiVersion + ')', 1800);
       },
     });
-    pet.mountPlaygroundArena(document.getElementById('httyc-arena'));
+    pet.mountPlaygroundArena(document.getElementById('httyc-arena'), {
+      load3DRenderer: () => import('/dist/httyc-3d.es.js'),
+    });
     pet.mountConfigPanel(document.getElementById('httyc-config'), { expanded: true, showToybox: false, showTricks: false, showVisibleToggle: false });
     window.__httyc = pet;
 

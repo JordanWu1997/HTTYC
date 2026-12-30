@@ -11,6 +11,7 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/httyc.es.js"
     },
+    "./3d": "./dist/httyc-3d.es.js",
     "./httyc.css": "./dist/httyc.css",
     "./character/noir": "./character/packs/noir/character.json"
   },
@@ -18,7 +19,11 @@
     "build": "node scripts/build.mjs",
     "test": "node --test tests/httyc.test.mjs",
     "playground": "node scripts/serve-playground.mjs",
-    "gifs": "node scripts/render-behavior-gifs.mjs"
+    "gifs": "node scripts/render-behavior-gifs.mjs",
+    "gifs:3d": "node scripts/render-3d-showcase.mjs"
   },
-  "devDependencies": {}
+  "optionalDependencies": {
+    "@types/three": "^0.188.0",
+    "three": "^0.188.0"
+  }
 }

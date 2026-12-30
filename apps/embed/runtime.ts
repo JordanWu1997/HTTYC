@@ -16,7 +16,7 @@ import type { HttycCareMode } from '../../packages/objects/types';
 import { mountCareDockPanel } from '../../packages/ui/CareDockPanel';
 import { mountTrickBarPanel } from '../../packages/ui/TrickBarPanel';
 import { mountConfigPanel, type ConfigPanelOptions } from '../../packages/ui/ConfigPanel';
-import { mountPlaygroundArena } from '../../packages/ui/PlaygroundArena';
+import { mountPlaygroundArena, type PlaygroundArenaOptions } from '../../packages/ui/PlaygroundArena';
 import type { JumpPlan, PlaygroundSurface } from '../../packages/core/types';
 import { injectHttycDom } from '../../packages/renderer-2d/spriteTemplate';
 
@@ -65,7 +65,7 @@ export interface HttycHandle {
   isCursorTrackEnabled(): boolean;
   setCursorTrackEnabled(on: boolean): void;
   toggleObject(id: string, force?: boolean): boolean;
-  mountPlaygroundArena(container: HTMLElement | null): () => void;
+  mountPlaygroundArena(container: HTMLElement | null, arenaOpts?: PlaygroundArenaOptions): () => void;
   mountConfigPanel(container: HTMLElement | null, panelOpts?: ConfigPanelOptions): () => void;
   mountCareDock(container: HTMLElement | null): () => void;
   mountTrickBar(container: HTMLElement | null): () => void;
@@ -937,9 +937,13 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     // Clamp pupils strictly inside the yellow iris so they NEVER clip outside the eyes!
     const px = Math.max(-1.8, Math.min(1.8, (localDx / dist) * 1.8));
     const py = Math.max(-1.5, Math.min(1.5, (dy / dist) * 1.5));
+    const parallaxX = Math.max(-3.0, Math.min(3.0, (localDx / dist) * 2.8));
+    const parallaxY = Math.max(-2.0, Math.min(2.0, (dy / dist) * 1.8));
     launcher.style.setProperty('--head-rot', `${headDeg.toFixed(1)}deg`);
     launcher.style.setProperty('--pupil-x', `${px.toFixed(2)}px`);
     launcher.style.setProperty('--pupil-y', `${py.toFixed(2)}px`);
+    launcher.style.setProperty('--px', `${parallaxX.toFixed(2)}px`);
+    launcher.style.setProperty('--py', `${parallaxY.toFixed(2)}px`);
     if (dilate) {
       launcher.style.setProperty('--pupil-scale-x', '1.54');
       launcher.style.setProperty('--pupil-scale-y', '1.28');
@@ -954,6 +958,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     launcher.style.setProperty('--head-rot', '0deg');
     launcher.style.setProperty('--pupil-x', '0px');
     launcher.style.setProperty('--pupil-y', '0px');
+    launcher.style.setProperty('--px', '0px');
+    launcher.style.setProperty('--py', '0px');
     launcher.style.removeProperty('--pupil-scale-x');
     launcher.style.removeProperty('--pupil-scale-y');
   }
@@ -3519,7 +3525,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       uiListeners.add(cb);
       return () => uiListeners.delete(cb);
     },
-    mountPlaygroundArena: (container: HTMLElement | null) => {
+    mountPlaygroundArena: (container: HTMLElement | null, arenaOpts?: PlaygroundArenaOptions) => {
       const cleanup = mountPlaygroundArena(container, {
         objects: objectRegistry,
         getName: () => getCatName(),
@@ -3543,10 +3549,11 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           notifyUi();
         },
         toggleObject: (id: string) => toggleObjectById(id),
-        startBehavior: (act: string) => startBehavior(act as CatBehavior),
-        playRandomTrick: () => playRandomTrick(),
+        startBehavior: (act: string) => { startBehavior(act as CatBehavior); notifyUi(); },
+        playRandomTrick: () => { playRandomTrick(); notifyUi(); },
+        getCurrentBehavior: () => behavior,
         subscribe: (cb) => { uiListeners.add(cb); return () => uiListeners.delete(cb); },
-      });
+      }, arenaOpts);
       uiPanelCleanups.push(cleanup);
       return cleanup;
     },

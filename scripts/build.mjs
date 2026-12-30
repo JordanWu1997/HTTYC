@@ -26,6 +26,20 @@ await esbuild.build({
   logLevel: 'info',
 });
 
+// Optional Three.js 3D Renderer bundle (lazy-loaded on demand so core 2.5D SDK stays zero-dependency!)
+if (fs.existsSync(path.join(ROOT, 'node_modules/three'))) {
+  await esbuild.build({
+    entryPoints: [path.join(ROOT, 'packages/renderer-3d/index.ts')],
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    target: ['es2022'],
+    minify: true,
+    outfile: path.join(DIST, 'httyc-3d.es.js'),
+    logLevel: 'info',
+  });
+}
+
 // Combine standalone 2D sprite/physics CSS + framework-free UI & objects layer CSS
 const combinedCss =
   fs.readFileSync(path.join(ROOT, 'packages/renderer-2d/httyc.css'), 'utf8') +
@@ -120,7 +134,7 @@ export interface HttycHandle {
   setCursorTrackEnabled(on: boolean): void;
   toggleObject(id: string, force?: boolean): boolean;
   subscribe(cb: () => void): () => void;
-  mountPlaygroundArena(container: HTMLElement | null): () => void;
+  mountPlaygroundArena(container: HTMLElement | null, arenaOpts?: { load3DRenderer?: () => Promise<any> }): () => void;
   mountConfigPanel(container: HTMLElement | null, panelOpts?: ConfigPanelOptions): () => void;
   mountCareDock(container: HTMLElement | null): () => void;
   mountTrickBar(container: HTMLElement | null): () => void;

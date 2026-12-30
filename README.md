@@ -53,9 +53,24 @@ pet.destroy();
 - **As Purrfolio's embedded companion:** Purrfolio runs `npm run sync:httyc` to copy `dist/httyc.es.js` + `dist/httyc.css` into `src/vendor/httyc/` and mounts the companion controls on its dedicated `/kitty/` integration page. All website-mutating LLM actions stay strictly in Purrfolio.
 - **Standalone / future Linux Desktop Pet:** Enable **External OpenAI Gateway (`/v1/*`)** in Purrfolio Studio → LLM Settings (disabled by default), generate a Bearer key, add your origin to Allowed CORS Origins, and point `HttycLlmClient` (or the Playground panel) at `https://<your-domain>/v1`.
 
-## 🎭 Behavior Wardrobe (58 Visually Verified 2.5D Motions)
+## 🧊 Optional 3D Three.js Renderer (`httyc/3d`)
 
-Every animation below is rendered directly from HTTYC's live 2.5D SVG + CSS engine and visually audited frame-by-frame for feline anatomy (strictly 2 ears, ≤ 4 legs/paws, shoulder-pivoted limbs, and 2.5D contact shadows).
+Need true 3D orbital views? HTTYC ships an optional, lazy-loaded **Three.js WebGL 3D cat renderer** (`packages/renderer-3d/Noir3DRenderer.ts`, `dist/httyc-3d.es.js`) that shares all **58 behaviors**, procedural Calico/Obsidian coat textures, 3D pink toe beans, 5-segment articulated tail, and interactive 360° drag-to-orbit while keeping the core 2.5D SDK (`dist/httyc.es.js`) 100% zero-dependency.
+
+| 3D Showcase | 3D Showcase | 3D Showcase |
+| :---: | :---: | :---: |
+| ![3D Calico Turntable](./docs/gifs/3d_turntable_calico.gif)<br/>**3D Calico Turntable** (`slow_blink`)<br/><sub>360° orbital view with procedural Calico coat & floating 3D heart.</sub> | ![3D Obsidian Turntable](./docs/gifs/3d_turntable_obsidian.gif)<br/>**3D Obsidian Turntable** (`blep`)<br/><sub>Dark-mode velvety Obsidian coat with luminous amber eyes & blep.</sub> | ![3D 3AM Zoomies](./docs/gifs/3d_zoomie.gif)<br/>**3D 3AM Zoomies** (`zoomie`)<br/><sub>True 3D mid-air bounding 4-legged gallop & dynamic contact shadow.</sub> |
+| ![3D Toe Beans](./docs/gifs/3d_show_beans.gif)<br/>**3D Toe Beans** (`show_beans`)<br/><sub>Real 3D pink toe-bean pads raised on the same 4 articulated legs.</sub> | ![3D Belly Roll](./docs/gifs/3d_belly_trap.gif)<br/>**3D Belly Roll** (`belly_trap`)<br/><sub>Full 3D roll onto back showing all 4 pink-padded paws & happy eyes.</sub> | ![3D Ear Scratch](./docs/gifs/3d_hind_scratch.gif)<br/>**3D Ear Scratch** (`hind_scratch`)<br/><sub>Articulated 3D right hind leg fluttering behind the tilted ear.</sub> |
+
+```ts
+pet.mountPlaygroundArena(document.getElementById('httyc-arena'), {
+  load3DRenderer: () => import('httyc/3d'), // unlocks live 🎨 2.5D <-> 🧊 3D toggle!
+});
+```
+
+## 🎭 2.5D Volumetric Behavior Wardrobe (58 Visually Verified Motions)
+
+Every 2.5D animation below uses volumetric fur gradients, neck ambient-occlusion shadows, glassy eye domes, and Live2D-style multi-layer depth parallax (`--px`/`--py`), rendered directly from HTTYC's engine and audited frame-by-frame for feline anatomy (strictly 2 ears, ≤ 4 legs/paws, shoulder-pivoted limbs, and 2.5D contact shadows).
 
 ### Face, Tongue & Ears (12)
 
