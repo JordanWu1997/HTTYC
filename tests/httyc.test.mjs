@@ -14,6 +14,10 @@ const {
   parseOpenAiSseLine,
   ObjectRegistry,
   createDefaultObjectRegistry,
+  FoodBowlObject,
+  WaterDishObject,
+  LitterBoxObject,
+  CatBedObject,
   PaperBoxObject,
   YarnBallObject,
 } = await import(path.join(ROOT, 'dist/httyc.es.js'));
@@ -66,10 +70,37 @@ test('NavigationSystem rejects unreachable high platforms', () => {
   assert.equal(plan, null);
 });
 
-test('ObjectRegistry manages self-contained PaperBoxObject and YarnBallObject independently of host DOM', () => {
-  const { registry, box, yarn } = createDefaultObjectRegistry();
+test('ObjectRegistry manages self-contained Care Station and Toy objects independently of host DOM', () => {
+  const { registry, box, yarn, foodBowl, waterDish, litterBox, catBed } = createDefaultObjectRegistry();
   const ids = registry.list().map((o) => o.id);
-  assert.ok(ids.includes('paper_box') && ids.includes('yarn_ball') && ids.includes('feather_wand') && ids.includes('catnip') && ids.includes('laser_pointer'));
+  for (const req of ['food_bowl', 'water_dish', 'litter_box', 'cat_bed', 'paper_box', 'yarn_ball', 'feather_wand', 'catnip', 'laser_pointer']) {
+    assert.ok(ids.includes(req), `Missing object ${req}`);
+  }
+  assert.equal(foodBowl.kind, 'care');
+  assert.equal(waterDish.kind, 'care');
+  assert.equal(litterBox.kind, 'care');
+  assert.equal(catBed.kind, 'care');
+
+  // Care objects obey downward gravity cleanly with zero DOM mounted
+  foodBowl.active = true;
+  foodBowl.y = 120;
+  foodBowl.vy = 0;
+  foodBowl.onGround = false;
+  catBed.active = true;
+  catBed.y = 140;
+  catBed.vy = 0;
+  catBed.onGround = false;
+  for (let i = 0; i < 60; i++) registry.stepAll(1 / 60, []);
+  assert.ok(foodBowl.y > 120 && foodBowl.onGround, 'FoodBowlObject lands under gravity');
+  assert.ok(catBed.y > 140 && catBed.onGround, 'CatBedObject lands under gravity');
+  assert.ok(foodBowl.getPosition() !== null && catBed.getPosition() !== null);
+
+  // Fill level + class exports check
+  foodBowl.setFillLevel(45);
+  assert.equal(foodBowl.fillLevel, 45);
+  assert.equal(waterDish.liquidKind, 'water');
+  assert.ok(new FoodBowlObject().id === 'food_bowl' && new WaterDishObject().id === 'water_dish');
+  assert.ok(new LitterBoxObject().id === 'litter_box' && new CatBedObject().id === 'cat_bed');
 
   // Toggle & step PaperBoxObject under gravity cleanly with zero DOM mounted
   box.active = true;

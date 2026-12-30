@@ -6,6 +6,10 @@ import { FeatherWandObject } from './FeatherWandObject';
 import { CatnipObject } from './CatnipObject';
 import { DeskCupObject } from './DeskCupObject';
 import { LaserPointerObject } from './LaserPointerObject';
+import { FoodBowlObject } from './FoodBowlObject';
+import { WaterDishObject } from './WaterDishObject';
+import { LitterBoxObject } from './LitterBoxObject';
+import { CatBedObject } from './CatBedObject';
 
 /**
  * Manages HTTYC's dedicated #httyc-objects-layer (separate from host website DOM!)
@@ -99,13 +103,21 @@ export function createDefaultObjectRegistry(): {
   catnip: CatnipObject;
   cup: DeskCupObject;
   laser: LaserPointerObject;
+  foodBowl: FoodBowlObject;
+  waterDish: WaterDishObject;
+  litterBox: LitterBoxObject;
+  catBed: CatBedObject;
 } {
   const registry = new ObjectRegistry();
+  const foodBowl = registry.register(new FoodBowlObject());
+  const waterDish = registry.register(new WaterDishObject());
+  const litterBox = registry.register(new LitterBoxObject());
+  const catBed = registry.register(new CatBedObject());
   const yarn = registry.register(new YarnBallObject());
   const box = registry.register(new PaperBoxObject());
   const feather = registry.register(new FeatherWandObject());
   const catnip = registry.register(new CatnipObject());
   const cup = registry.register(new DeskCupObject());
   const laser = registry.register(new LaserPointerObject());
-  return { registry, yarn, box, feather, catnip, cup, laser };
+  return { registry, yarn, box, feather, catnip, cup, laser, foodBowl, waterDish, litterBox, catBed };
 }

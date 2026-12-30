@@ -36,12 +36,13 @@ fs.writeFileSync(path.join(DIST, 'httyc.css'), combinedCss, 'utf8');
 const dts = `// HTTYC (How To Train Your Cat) — Public TypeScript Declarations (apiVersion = 1)
 export declare const apiVersion: 1;
 export type HttycMood = 'idle' | 'thinking' | 'speaking' | 'working' | 'happy' | 'alert' | 'guiding';
+export type HttycCareMode = 'instant' | 'objects';
 export interface HttycWorldObject {
   readonly id: string;
   readonly domId: string;
   readonly label: string;
   readonly icon: string;
-  readonly kind: 'toy' | 'prop' | 'pointer';
+  readonly kind: 'toy' | 'prop' | 'pointer' | 'care';
   readonly desktopOnly?: boolean;
   readonly showInToybox?: boolean;
   mount(layer: HTMLElement): void;
@@ -113,7 +114,10 @@ export interface HttycHandle {
   readonly objects: ObjectRegistry;
   getName(): string;
   setName(name: string): void;
+  getCareMode(): HttycCareMode;
+  setCareMode(mode: HttycCareMode): void;
   subscribe(cb: () => void): () => void;
+  mountPlaygroundArena(container: HTMLElement | null): () => void;
   mountConfigPanel(container: HTMLElement | null, panelOpts?: ConfigPanelOptions): () => void;
   mountCareDock(container: HTMLElement | null): () => void;
   mountTrickBar(container: HTMLElement | null): () => void;

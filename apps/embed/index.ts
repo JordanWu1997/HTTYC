@@ -14,6 +14,11 @@ export {
 export {
   ObjectRegistry,
   createDefaultObjectRegistry,
+  BaseCareObject,
+  FoodBowlObject,
+  WaterDishObject,
+  LitterBoxObject,
+  CatBedObject,
   PaperBoxObject,
   YarnBallObject,
   FeatherWandObject,
@@ -22,6 +27,7 @@ export {
   LaserPointerObject,
   type HttycWorldObject,
   type HttycObjectKind,
+  type HttycCareMode,
   type HttycObjectPoint,
 } from '../../packages/objects/index';
 
@@ -29,10 +35,12 @@ export {
   mountCareDockPanel,
   mountTrickBarPanel,
   mountConfigPanel,
+  mountPlaygroundArena,
   type CareDockController,
   type TrickBarController,
   type ConfigPanelController,
   type ConfigPanelOptions,
+  type PlaygroundArenaController,
 } from '../../packages/ui/index';
 
 export {

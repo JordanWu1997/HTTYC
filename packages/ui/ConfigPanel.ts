@@ -1,4 +1,5 @@
 import type { ObjectRegistry } from '../objects/ObjectRegistry';
+import type { HttycCareMode } from '../objects/types';
 
 export interface ConfigPanelOptions {
   expanded?: boolean;
@@ -11,6 +12,8 @@ export interface ConfigPanelController {
   readonly objects: ObjectRegistry;
   getName(): string;
   setName(name: string): void;
+  getCareMode(): HttycCareMode;
+  setCareMode(mode: HttycCareMode): void;
   isCareDockOn(): boolean;
   toggleCareDock(): void;
   isRoamEnabled(): boolean;
@@ -74,15 +77,22 @@ export function mountConfigPanel(
   const showToybox = opts.showToybox !== false;
   const showTricks = opts.showTricks !== false;
   const showVisible = opts.showVisibleToggle !== false;
-  const hasGlobalCareToggle = Boolean(doc.getElementById('fa-care-dock-toggle'));
-  const idAttr = (id: string) => (!hasGlobalCareToggle ? ` id="${id}"` : '');
+  const hasGlobalToggle = Boolean(doc.getElementById('fa-roam-toggle'));
+  const idAttr = (id: string) => (!hasGlobalToggle ? ` id="${id}"` : '');
 
   const root = doc.createElement('div');
   root.className = 'httyc-cfg-root';
 
-  const objectsHtml = ctrl.objects
-    .list()
-    .filter((o) => o.showInToybox !== false)
+  const allObjects = ctrl.objects.list().filter((o) => o.showInToybox !== false);
+  const careObjectsHtml = allObjects
+    .filter((o) => o.kind === 'care')
+    .map(
+      (o) =>
+        `<button type="button" data-httyc-cfg-obj="${escHtml(o.id)}" class="httyc-cfg-obj-btn">${escHtml(o.icon)} ${escHtml(o.label)}</button>`
+    )
+    .join('');
+  const toyObjectsHtml = allObjects
+    .filter((o) => o.kind !== 'care')
     .map(
       (o) =>
         `<button type="button" data-httyc-cfg-obj="${escHtml(o.id)}" class="httyc-cfg-obj-btn${o.desktopOnly ? ' httyc-cfg-obj-desktop' : ''}">${escHtml(o.icon)} ${escHtml(o.label)}</button>`
@@ -113,11 +123,19 @@ export function mountConfigPanel(
           <input type="text" data-httyc-name-input maxlength="18" value="${escHtml(ctrl.getName())}" placeholder="Noir" class="httyc-cfg-input" aria-label="Companion cat name" />
           <button type="button" data-httyc-name-save class="httyc-cfg-btn httyc-cfg-btn-primary">Save</button>
         </div>
-        <div class="httyc-cfg-grid-2">
-          <div class="httyc-cfg-kv">
-            <span>Care Dock (🐟💧🪣)</span>
-            <button type="button"${idAttr('fa-care-dock-toggle')} data-httyc-care-toggle class="httyc-cfg-btn">ON</button>
+
+        <div class="httyc-cfg-kv httyc-cfg-kv-wide">
+          <div>
+            <div style="font-weight:600;">Care System Mode</div>
+            <div data-httyc-care-mode-desc class="httyc-cfg-hint">Instant: eat, drink, litter &amp; nap anywhere.</div>
           </div>
+          <div class="httyc-cfg-seg" role="group" aria-label="Care System Mode">
+            <button type="button" data-httyc-care-mode="instant" aria-pressed="true">⚡ Instant</button>
+            <button type="button" data-httyc-care-mode="objects" aria-pressed="false">🏠 Objects</button>
+          </div>
+        </div>
+
+        <div class="httyc-cfg-grid-2">
           ${
             showVisible
               ? `<div class="httyc-cfg-kv">
@@ -155,10 +173,13 @@ export function mountConfigPanel(
         <div class="httyc-cfg-energy-track"><div data-httyc-energy-bar class="httyc-cfg-energy-fill" style="width:100%;"></div></div>
         <div class="httyc-cfg-grid-4">
           <button type="button" data-httyc-act="eat" class="httyc-cfg-btn">🐟 Eat</button>
-          <button type="button" data-httyc-act="drink" class="httyc-cfg-btn">💧 Drink</button>
+          <button type="button" data-httyc-act="drink" class="httyc-cfg-btn">🥛 Drink</button>
           <button type="button" data-httyc-act="use_litter" class="httyc-cfg-btn">🪣 Litter</button>
-          <button type="button" data-httyc-act="nap" class="httyc-cfg-btn">💤 Nap</button>
+          <button type="button" data-httyc-act="nap" class="httyc-cfg-btn">🛏️ Nap</button>
         </div>
+        <p data-httyc-care-action-note class="httyc-cfg-hint" style="margin:0;">
+          Instant mode: tap any care action to perform it immediately where your kitty is.
+        </p>
       </div>
     </details>
 
@@ -170,7 +191,14 @@ export function mountConfigPanel(
               <span>▾</span>
             </summary>
             <div class="httyc-cfg-body">
-              ${showToybox ? `<div class="httyc-cfg-objects">${objectsHtml}</div>` : ''}
+              ${
+                showToybox
+                  ? `<p class="httyc-cfg-subhead" style="margin-top:0;">Care Station Objects (draggable · click to refill / switch water↔milk / clean)</p>
+                     <div class="httyc-cfg-objects">${careObjectsHtml}</div>
+                     <p class="httyc-cfg-subhead">Interactive Toys &amp; Props</p>
+                     <div class="httyc-cfg-objects">${toyObjectsHtml}</div>`
+                  : ''
+              }
               ${tricksHtml}
             </div>
           </details>`
@@ -191,14 +219,22 @@ export function mountConfigPanel(
     if (e.key === 'Enter') { e.preventDefault(); saveName(); }
   });
 
-  const careBtn = root.querySelector?.<HTMLButtonElement>('[data-httyc-care-toggle]');
   const roamBtn = root.querySelector?.<HTMLButtonElement>('[data-httyc-roam-toggle]');
   const soundBtn = root.querySelector?.<HTMLButtonElement>('[data-httyc-sound-toggle]');
   const sizeLbl = root.querySelector?.<HTMLElement>('[data-httyc-size-lbl]');
   const energyVal = root.querySelector?.<HTMLElement>('[data-httyc-energy-val]');
   const energyBar = root.querySelector?.<HTMLElement>('[data-httyc-energy-bar]');
+  const careModeDesc = root.querySelector?.<HTMLElement>('[data-httyc-care-mode-desc]');
+  const careActionNote = root.querySelector?.<HTMLElement>('[data-httyc-care-action-note]');
+  const careModeBtns = Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-httyc-care-mode]') || []);
 
-  careBtn?.addEventListener('click', () => ctrl.toggleCareDock());
+  careModeBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      const m = b.dataset?.httycCareMode === 'objects' ? 'objects' : 'instant';
+      ctrl.setCareMode(m);
+    });
+  });
+
   roamBtn?.addEventListener('click', () => ctrl.toggleRoam());
   soundBtn?.addEventListener('click', () => ctrl.toggleSound());
   Array.from(root.querySelectorAll?.<HTMLButtonElement>('[data-httyc-size]') || []).forEach((b) => {
@@ -220,14 +256,26 @@ export function mountConfigPanel(
 
   const sync = () => {
     const nm = ctrl.getName();
+    const careMode = ctrl.getCareMode();
     Array.from(root.querySelectorAll?.<HTMLElement>('[data-httyc-name-lbl]') || []).forEach((el) => {
       el.textContent = nm;
     });
-    if (careBtn) {
-      const on = ctrl.isCareDockOn();
-      careBtn.textContent = on ? 'ON' : 'OFF';
-      careBtn.setAttribute('aria-pressed', String(on));
-      careBtn.classList.toggle('is-active', on);
+    careModeBtns.forEach((b) => {
+      const active = b.dataset?.httycCareMode === careMode;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    if (careModeDesc) {
+      careModeDesc.textContent =
+        careMode === 'objects'
+          ? 'Objects: kitty ONLY eats, drinks, uses litter & naps at their placed objects.'
+          : 'Instant: kitty immediately eats, drinks, uses litter & naps anywhere.';
+    }
+    if (careActionNote) {
+      careActionNote.textContent =
+        careMode === 'objects'
+          ? `World Objects mode active: ${nm} walks to the Food Bowl, Water/Milk Dish, Litter Box, or Cat Bed. Drag objects anywhere or click them to refill / swap water↔milk.`
+          : `Instant mode active: tap Eat, Drink, Litter, or Nap to perform immediately wherever ${nm} is.`;
     }
     if (roamBtn) {
       const on = ctrl.isRoamEnabled();

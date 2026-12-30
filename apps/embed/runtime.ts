@@ -12,9 +12,11 @@ import { BodyLanguageController, type NoirEventType } from '../../packages/core/
 import { LivingEnvironment } from '../../packages/core/LivingEnvironment';
 import { SoundAndTactile } from '../../packages/core/SoundAndTactile';
 import { createDefaultObjectRegistry, ObjectRegistry } from '../../packages/objects/ObjectRegistry';
+import type { HttycCareMode } from '../../packages/objects/types';
 import { mountCareDockPanel } from '../../packages/ui/CareDockPanel';
 import { mountTrickBarPanel } from '../../packages/ui/TrickBarPanel';
 import { mountConfigPanel, type ConfigPanelOptions } from '../../packages/ui/ConfigPanel';
+import { mountPlaygroundArena } from '../../packages/ui/PlaygroundArena';
 import type { JumpPlan, PlaygroundSurface } from '../../packages/core/types';
 import { injectHttycDom } from '../../packages/renderer-2d/spriteTemplate';
 
@@ -58,6 +60,9 @@ export interface HttycHandle {
   readonly objects: ObjectRegistry;
   getName(): string;
   setName(name: string): void;
+  getCareMode(): HttycCareMode;
+  setCareMode(mode: HttycCareMode): void;
+  mountPlaygroundArena(container: HTMLElement | null): () => void;
   mountConfigPanel(container: HTMLElement | null, panelOpts?: ConfigPanelOptions): () => void;
   mountCareDock(container: HTMLElement | null): () => void;
   mountTrickBar(container: HTMLElement | null): () => void;
@@ -117,6 +122,10 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     catnip: catnipObj,
     cup: cupObj,
     laser: laserObj,
+    foodBowl: foodBowlObj,
+    waterDish: waterDishObj,
+    litterBox: litterBoxObj,
+    catBed: catBedObj,
   } = createDefaultObjectRegistry();
   objectRegistry.mount(rootEl);
   objectRegistry.onChange(notifyUi);
@@ -124,6 +133,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const CAT_NAME_KEY = opts.storagePrefix ? `${opts.storagePrefix}_name_v1` : 'nyx_cat_name_v1';
   const CAT_SIZE_KEY = opts.storagePrefix ? `${opts.storagePrefix}_size_v1` : 'nyx_cat_size_v1';
   const ROAM_KEY = opts.storagePrefix ? `${opts.storagePrefix}_roam_v1` : 'nyx_cat_roam_v1';
+  const CARE_MODE_KEY = opts.storagePrefix ? `${opts.storagePrefix}_care_mode_v1` : 'httyc_care_mode_v1';
   let catNameState = 'Noir';
   try {
     const savedName = (localStorage.getItem(CAT_NAME_KEY) || '').trim();
@@ -140,7 +150,7 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
 
   const launcher = document.getElementById('fa-launcher') as HTMLElement | null;
   const emoteEl = document.getElementById('fa-emote') as HTMLElement | null;
-  const stageArenaEl = opts.stageArenaEl ?? document.getElementById('fa-stage-arena');
+  let stageArenaEl = opts.stageArenaEl ?? document.getElementById('fa-stage-arena');
   const dockedCatEl = opts.dockedCatEl ?? document.getElementById('fa-docked-cat');
   const sizeDownBtn = opts.sizeDownBtn ?? (document.getElementById('fa-size-down') as HTMLButtonElement | null);
   const sizeUpBtn = opts.sizeUpBtn ?? (document.getElementById('fa-size-up') as HTMLButtonElement | null);
@@ -150,7 +160,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   const bodyLang = new BodyLanguageController();
   const isPhone = opts.isPhone ?? (() => window.innerWidth < 640);
   const _isWindowOpen = opts.isWindowOpen ?? (() => false);
-  const isChatArenaActive = opts.isChatArenaActive ?? (() => false);
+  let playgroundStageConfined = false;
+  const isChatArenaActive = () => Boolean((opts.isChatArenaActive?.() || playgroundStageConfined) && stageArenaEl);
   const _getArenaHeight = opts.getArenaHeight ?? (() => 132);
   const getCatName = opts.getCatName ?? (() => catNameState);
   const applyBigCatUI = opts.applyBigCatUI ?? (() => {});
@@ -501,14 +512,54 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
   } catch {}
   let lastCareKey = '';
   let madReason: 'food' | 'water' | 'litter' | null = null;
-  let careTargetGoal: 'eat' | 'drink' | 'use_litter' | 'mad_demand' | null = null;
+  let careTargetGoal: 'eat' | 'drink' | 'use_litter' | 'nap' | 'mad_demand' | null = null;
+
+  let careMode: HttycCareMode = 'instant';
+  try {
+    const savedMode = localStorage.getItem(CARE_MODE_KEY);
+    if (savedMode === 'objects' || savedMode === 'instant') careMode = savedMode;
+  } catch {}
+
+  function setCareMode(nextMode: HttycCareMode) {
+    careMode = nextMode === 'objects' ? 'objects' : 'instant';
+    try { localStorage.setItem(CARE_MODE_KEY, careMode); } catch {}
+    if (careMode === 'objects') {
+      if (!foodBowlObj.isActive()) foodBowlObj.toggle(true);
+      if (!waterDishObj.isActive()) waterDishObj.toggle(true);
+      if (!litterBoxObj.isActive()) litterBoxObj.toggle(true);
+      if (!catBedObj.isActive()) catBedObj.toggle(true);
+      syncCareUI(true);
+      objectRegistry.emit();
+      narrate('🏠 World Objects Care Mode: Noir eats, drinks, uses litter & naps only at the corresponding objects!', 'happy');
+    } else {
+      if (foodBowlObj.isActive()) foodBowlObj.toggle(false);
+      if (waterDishObj.isActive()) waterDishObj.toggle(false);
+      if (litterBoxObj.isActive()) litterBoxObj.toggle(false);
+      if (catBedObj.isActive()) catBedObj.toggle(false);
+      if (behavior === 'mad_demand' || behavior === 'go_station') {
+        careTargetGoal = null;
+        startBehavior('idle');
+      }
+      objectRegistry.emit();
+      narrate('⚡ Instant Care Mode: tap Eat, Drink, Litter, or Nap to perform immediately.', 'idle');
+    }
+    notifyUi();
+  }
+
+  function careObjectFor(kind: 'food' | 'water' | 'litter' | 'bed') {
+    if (kind === 'food') return foodBowlObj;
+    if (kind === 'water') return waterDishObj;
+    if (kind === 'litter') return litterBoxObj;
+    return catBedObj;
+  }
 
   function checkCareEmergency(): 'food' | 'water' | 'litter' | null {
-    // Only trigger empty/dirty care emergencies when Care Dock is turned ON!
-    if (!careDockOn) return null;
-    if (care.food <= 12) return 'food';
-    if (care.water <= 12) return 'water';
-    if (care.litter <= 20) return 'litter';
+    if (careMode === 'objects') {
+      if (foodBowlObj.isActive() && care.food <= 12) return 'food';
+      if (waterDishObj.isActive() && care.water <= 12) return 'water';
+      if (litterBoxObj.isActive() && care.litter <= 20) return 'litter';
+      return null;
+    }
     return null;
   }
 
@@ -519,6 +570,10 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     const key = `${f}-${w}-${l}`;
     if (!force && key === lastCareKey) return;
     lastCareKey = key;
+
+    foodBowlObj.setFillLevel(f);
+    waterDishObj.setFillLevel(w);
+    litterBoxObj.setFillLevel(l);
 
     if (foodBarEl) {
       foodBarEl.style.width = `${f}%`;
@@ -542,11 +597,14 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     try { sessionStorage.setItem(CARE_KEY, JSON.stringify(care)); } catch {}
   }
 
-  function stationGoalX(kind: 'food' | 'water' | 'litter'): number {
-    const el = kind === 'food' ? foodBtn : kind === 'water' ? waterBtn : litterBtn;
+  function stationGoalX(kind: 'food' | 'water' | 'litter' | 'bed'): number {
+    const objPos = careObjectFor(kind).getPosition();
+    if (objPos) {
+      return Math.max(8, Math.min((window.innerWidth || 1280) - catW - 8, Math.round(objPos.x - catW * 0.5)));
+    }
+    const el = kind === 'food' ? foodBtn : kind === 'water' ? waterBtn : kind === 'litter' ? litterBtn : null;
     const r = el?.getBoundingClientRect();
     if (r && r.width > 0) {
-      // Stand snugly right beside/above the care station so it looks real!
       return Math.max(8, Math.min(window.innerWidth - catW - 8, r.right + 8));
     }
     return Math.min(window.innerWidth - catW - 12, 230);
@@ -557,26 +615,43 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     else if (kind === 'water') care.water = 100;
     else care.litter = 100;
     applyCareDockUI();
-  syncCareUI(true);
+    syncCareUI(true);
+    const waterMsg = waterDishObj.liquidKind === 'milk' ? '🥛 Fresh milk poured! purr~ ♥' : '💧 Fresh water poured! purr~ ♥';
     const msgs = {
-      food: '🐟 Bowl refilled! purr~ ♥',
-      water: '💧 Fresh water! purr~ ♥',
-      litter: '✨ Litter scooped clean! ♥',
+      food: '🐟 Food bowl refilled! purr~ ♥',
+      water: waterMsg,
+      litter: '✨ Litter box scooped clean! ♥',
     };
     showEmote(msgs[kind], 2000);
     if (behavior === 'mad_demand' && !checkCareEmergency()) {
       madReason = null;
       isHappy = true;
       startBehavior(kind === 'food' ? 'eat' : kind === 'water' ? 'drink' : 'idle');
-    } else if (kind === 'food' && energy < 80 && !_isWindowOpen()) {
+    } else if (kind === 'food' && energy < 85 && !_isWindowOpen()) {
       startBehavior('eat');
-    } else if (kind === 'water' && energy < 80 && !_isWindowOpen()) {
+    } else if (kind === 'water' && energy < 85 && !_isWindowOpen()) {
       startBehavior('drink');
     }
   }
   foodBtn?.addEventListener('click', () => refillCare('food'));
   waterBtn?.addEventListener('click', () => refillCare('water'));
   litterBtn?.addEventListener('click', () => refillCare('litter'));
+
+  foodBowlObj.setOnInteract(() => refillCare('food'));
+  waterDishObj.setOnInteract(() => refillCare('water'));
+  litterBoxObj.setOnInteract(() => refillCare('litter'));
+  catBedObj.setOnInteract(() => {
+    showEmote('🛏️ *cozy bed fluffed~*', 1600);
+    startBehavior('nap');
+  });
+
+  if (careMode === 'objects') {
+    foodBowlObj.toggle(true);
+    waterDishObj.toggle(true);
+    litterBoxObj.toggle(true);
+    catBedObj.toggle(true);
+    syncCareUI(true);
+  }
 
   // Red Laser Pointer Toy State
   let laserActive = false;
@@ -1323,16 +1398,39 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         startBehavior('hop_down');
         return;
       }
-      moveSpeed = 135;
-      const needKind = careTargetGoal === 'eat' ? 'food' : careTargetGoal === 'drink' ? 'water' : careTargetGoal === 'use_litter' ? 'litter' : (madReason || 'food');
+      moveSpeed = 165;
+      const needKind =
+        careTargetGoal === 'eat'
+          ? 'food'
+          : careTargetGoal === 'drink'
+            ? 'water'
+            : careTargetGoal === 'use_litter'
+              ? 'litter'
+              : careTargetGoal === 'nap'
+                ? 'bed'
+                : (madReason || 'food');
       targetX = stationGoalX(needKind);
-      stateTimer = 5.0;
+      stateTimer = 6.0;
     } else if (next === 'use_litter') {
       resetHeadAim();
-      if (careDockOn && care.litter <= 18) {
-        madReason = 'litter';
-        startBehavior('mad_demand');
-        return;
+      if (careMode === 'objects') {
+        if (!litterBoxObj.isActive()) {
+          showEmote('🪣 Place Litter Box first!', 2400);
+          narrate('🪣 Place the Litter Box object so Noir has a region to use!', 'idle');
+          startBehavior('idle');
+          return;
+        }
+        if (care.litter <= 18) {
+          madReason = 'litter';
+          careTargetGoal = 'mad_demand';
+          startBehavior(Math.abs(catX - stationGoalX('litter')) > 42 && !isChatArenaActive() ? 'go_station' : 'mad_demand');
+          return;
+        }
+        if (!isChatArenaActive() && (activeLedge || catY < floorY() - 18 || Math.abs(catX - stationGoalX('litter')) > 48)) {
+          careTargetGoal = 'use_litter';
+          startBehavior(activeLedge || catY < floorY() - 18 ? 'hop_down' : 'go_station');
+          return;
+        }
       }
       stateTimer = 3.2;
       showEmote('*dig dig~ 🪣*', 2200);
@@ -1349,35 +1447,53 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       showEmote(pool[Math.floor(Math.random() * pool.length)], 3200);
     } else if (next === 'eat') {
       resetHeadAim();
-      if (careDockOn && care.food <= 10) {
-        madReason = 'food';
-        careTargetGoal = 'mad_demand';
-        startBehavior(Math.abs(catX - stationGoalX('food')) > 42 ? 'go_station' : 'mad_demand');
-        return;
-      }
-      if (careDockOn && Math.abs(catX - stationGoalX('food')) > 60 && onGround && !activeLedge) {
-        careTargetGoal = 'eat';
-        startBehavior('go_station');
-        return;
+      if (careMode === 'objects') {
+        if (!foodBowlObj.isActive()) {
+          showEmote('🐟 Place Food Bowl first!', 2400);
+          narrate('🐟 Place the Food Bowl object so Noir has a place to eat!', 'idle');
+          startBehavior('idle');
+          return;
+        }
+        if (care.food <= 10) {
+          madReason = 'food';
+          careTargetGoal = 'mad_demand';
+          startBehavior(Math.abs(catX - stationGoalX('food')) > 42 && !isChatArenaActive() ? 'go_station' : 'mad_demand');
+          return;
+        }
+        if (!isChatArenaActive() && (activeLedge || catY < floorY() - 18 || Math.abs(catX - stationGoalX('food')) > 48)) {
+          careTargetGoal = 'eat';
+          startBehavior(activeLedge || catY < floorY() - 18 ? 'hop_down' : 'go_station');
+          return;
+        }
       }
       stateTimer = 4.2;
       const emotes = ['*nom nom* 🐟', '*crunch crunch~*', 'yummy! +⚡'];
       showEmote(emotes[Math.floor(Math.random() * emotes.length)], 2500);
     } else if (next === 'drink') {
       resetHeadAim();
-      if (careDockOn && care.water <= 10) {
-        madReason = 'water';
-        careTargetGoal = 'mad_demand';
-        startBehavior(Math.abs(catX - stationGoalX('water')) > 42 ? 'go_station' : 'mad_demand');
-        return;
-      }
-      if (careDockOn && Math.abs(catX - stationGoalX('water')) > 60 && onGround && !activeLedge) {
-        careTargetGoal = 'drink';
-        startBehavior('go_station');
-        return;
+      if (careMode === 'objects') {
+        if (!waterDishObj.isActive()) {
+          showEmote('🥛 Place Water/Milk Dish first!', 2400);
+          narrate('🥛 Place the Water / Milk Dish object so Noir can drink!', 'idle');
+          startBehavior('idle');
+          return;
+        }
+        if (care.water <= 10) {
+          madReason = 'water';
+          careTargetGoal = 'mad_demand';
+          startBehavior(Math.abs(catX - stationGoalX('water')) > 42 && !isChatArenaActive() ? 'go_station' : 'mad_demand');
+          return;
+        }
+        if (!isChatArenaActive() && (activeLedge || catY < floorY() - 18 || Math.abs(catX - stationGoalX('water')) > 48)) {
+          careTargetGoal = 'drink';
+          startBehavior(activeLedge || catY < floorY() - 18 ? 'hop_down' : 'go_station');
+          return;
+        }
       }
       stateTimer = 3.8;
-      const emotes = ['*lap lap* 🥛', '*sip sip~*', 'refreshing! +⚡'];
+      const emotes = waterDishObj.liquidKind === 'milk'
+        ? ['*lap lap* 🥛', '*creamy milk~*', 'yummy milk! +⚡']
+        : ['*sip sip* 💧', '*lap lap~*', 'refreshing! +⚡'];
       showEmote(emotes[Math.floor(Math.random() * emotes.length)], 2300);
     } else if (next === 'yarn_play') {
       if (!pickNextYarnTarget()) {
@@ -1770,9 +1886,22 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
       if (activeLedge) kittyBrain.recordRestingSpot(activeLedge.signature);
       showEmote('*loaf mode*', 2000);
     } else if (next === 'nap') {
+      if (careMode === 'objects') {
+        if (!catBedObj.isActive()) {
+          showEmote('🛏️ Place Cat Bed first!', 2400);
+          narrate('🛏️ Place the Cat Bed object so Noir has a cozy spot to nap!', 'idle');
+          startBehavior('idle');
+          return;
+        }
+        if (!isChatArenaActive() && (activeLedge || catY < floorY() - 18 || Math.abs(catX - stationGoalX('bed')) > 42)) {
+          careTargetGoal = 'nap';
+          startBehavior(activeLedge || catY < floorY() - 18 ? 'hop_down' : 'go_station');
+          return;
+        }
+      }
       stateTimer = 5.4 + Math.random() * 2.4;
       if (activeLedge) kittyBrain.recordRestingSpot(activeLedge.signature);
-      showEmote('zZz +⚡', 2900);
+      showEmote(careMode === 'objects' ? '🛏️ zZz *cozy bed~* +⚡' : 'zZz +⚡', 2900);
     } else {
       stateTimer = 1.9 + Math.random() * 1.6;
       if (Math.random() < 0.65) {
@@ -1807,13 +1936,17 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     }
 
     // After eating/drinking twice, visit the Litter Box!
-    if (care.ateCount >= 2 && care.litter > 18) {
+    if (care.ateCount >= 2 && care.litter > 18 && (careMode === 'instant' || litterBoxObj.isActive())) {
       care.ateCount = 0;
-      careTargetGoal = 'use_litter';
-      if (activeLedge || catY < floorY() - 18) {
-        startBehavior('hop_down');
-      } else if (Math.abs(catX - stationGoalX('litter')) > 48 && onGround) {
-        startBehavior('go_station');
+      if (careMode === 'objects') {
+        careTargetGoal = 'use_litter';
+        if (activeLedge || catY < floorY() - 18) {
+          startBehavior('hop_down');
+        } else if (Math.abs(catX - stationGoalX('litter')) > 48 && onGround) {
+          startBehavior('go_station');
+        } else {
+          startBehavior('use_litter');
+        }
       } else {
         startBehavior('use_litter');
       }
@@ -2074,22 +2207,23 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
 
     // Continuous Needs + Care Station loop (driven by KittyBrain)
     if (!isDragging) {
+      const objectsCareActive = careMode === 'objects';
       kittyBrain.tickNeeds(dt, behavior, {
         food: care.food,
         water: care.water,
         litter: care.litter,
-        dockOn: careDockOn,
+        dockOn: objectsCareActive,
       });
       energy = kittyBrain.needs.energy;
-      if (behavior === 'eat' && careDockOn) {
+      if (behavior === 'eat' && objectsCareActive) {
         care.food = Math.max(0, care.food - 7.8 * dt);
         syncCareUI();
         if (care.food <= 6) { madReason = 'food'; startBehavior('mad_demand'); }
-      } else if (behavior === 'drink' && careDockOn) {
+      } else if (behavior === 'drink' && objectsCareActive) {
         care.water = Math.max(0, care.water - 7.8 * dt);
         syncCareUI();
         if (care.water <= 6) { madReason = 'water'; startBehavior('mad_demand'); }
-      } else if (behavior === 'use_litter' && careDockOn) {
+      } else if (behavior === 'use_litter' && objectsCareActive) {
         care.litter = Math.max(0, care.litter - 10 * dt);
         syncCareUI();
       }
@@ -2260,6 +2394,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           stateTimer = 6.5;
           showEmote('📦 *if I fits, I sits! ♥*', 2600);
           applyCatClasses();
+        } else if (behavior === 'hop_down' && careTargetGoal) {
+          startBehavior('go_station');
         } else if (behavior === 'jump_ledge' || behavior === 'hop_down' || behavior === 'pounce' || behavior === 'startle' || behavior === 'sneeze' || behavior === 'jump_cursor_try' || behavior === 'jump_cursor_catch') {
           behavior = 'idle'; stateTimer = 1.3; applyCatClasses();
         }
@@ -3300,9 +3436,43 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     objects: objectRegistry,
     getName: () => getCatName(),
     setName: (name: string) => setCatName(name),
+    getCareMode: () => careMode,
+    setCareMode: (m: HttycCareMode) => setCareMode(m),
     subscribe: (cb: () => void) => {
       uiListeners.add(cb);
       return () => uiListeners.delete(cb);
+    },
+    mountPlaygroundArena: (container: HTMLElement | null) => {
+      const cleanup = mountPlaygroundArena(container, {
+        getName: () => getCatName(),
+        getCareMode: () => careMode,
+        setCareMode: (m: HttycCareMode) => setCareMode(m),
+        isStageConfined: () => playgroundStageConfined,
+        setStageConfined: (confined: boolean, stageEl: HTMLElement) => {
+          playgroundStageConfined = confined;
+          stageArenaEl = confined ? stageEl : (opts.stageArenaEl ?? null);
+          if (confined && !(stageEl as any).__httycArenaBound) {
+            (stageEl as any).__httycArenaBound = true;
+            stageEl.addEventListener('pointerdown', (e: any) => {
+              if (!playgroundStageConfined) return;
+              if ((e.target as HTMLElement)?.closest?.('button')) return;
+              const b = catBounds();
+              targetX = Math.max(b.minX, Math.min(b.maxX, e.clientX - catW / 2));
+              startBehavior(Math.abs(targetX - catX) > 45 ? 'walk' : 'happy_chirp');
+            });
+          }
+          syncArenaConfinement(false);
+          notifyUi();
+        },
+        startBehavior: (act: string) => startBehavior(act as CatBehavior),
+        playArenaRandomTrick: () => {
+          const pick = ARENA_TRICKS[Math.floor(Math.random() * ARENA_TRICKS.length)];
+          startBehavior(pick);
+        },
+        subscribe: (cb) => { uiListeners.add(cb); return () => uiListeners.delete(cb); },
+      });
+      uiPanelCleanups.push(cleanup);
+      return cleanup;
     },
     mountCareDock: (container: HTMLElement | null) => {
       const cleanup = mountCareDockPanel(container, {
@@ -3340,6 +3510,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
           objects: objectRegistry,
           getName: () => getCatName(),
           setName: (n: string) => setCatName(n),
+          getCareMode: () => careMode,
+          setCareMode: (m: HttycCareMode) => setCareMode(m),
           isCareDockOn: () => careDockOn,
           toggleCareDock: () => {
             careDockOn = !careDockOn;

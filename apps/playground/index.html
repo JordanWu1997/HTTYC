@@ -73,6 +73,9 @@
 
     <p class="status" id="pet-status" style="margin:0;">Ready — click Noir to pet, drag to toss, or configure below.</p>
 
+    <!-- Mountable HTTYC Playground Arena (Mini Stage / Free Page + 1-Tap Trick Bar) -->
+    <div id="httyc-arena"></div>
+
     <!-- Full HTTYC Mountable Configuration Panel (identical UI to Purrfolio /kitty/!) -->
     <div id="httyc-config"></div>
 
@@ -120,6 +123,7 @@
         pet.showEmote('meow~ (apiVersion ' + apiVersion + ')', 1800);
       },
     });
+    pet.mountPlaygroundArena(document.getElementById('httyc-arena'));
     pet.mountConfigPanel(document.getElementById('httyc-config'), { expanded: true, showVisibleToggle: false });
     window.__httyc = pet;
 

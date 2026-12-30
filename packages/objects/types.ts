@@ -1,6 +1,8 @@
 import type { PlaygroundSurface } from '../core/types';
 
-export type HttycObjectKind = 'toy' | 'prop' | 'pointer';
+export type HttycObjectKind = 'toy' | 'prop' | 'pointer' | 'care';
+
+export type HttycCareMode = 'instant' | 'objects';
 
 export interface HttycObjectPoint {
   x: number;
