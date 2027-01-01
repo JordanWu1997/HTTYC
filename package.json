@@ -16,6 +16,7 @@
     "./character/noir": "./character/packs/noir/character.json"
   },
   "scripts": {
+    "setup:node": "bash scripts/setup-node.sh",
     "build": "node scripts/build.mjs",
     "test": "node --test tests/httyc.test.mjs",
     "audit:materials": "node scripts/audit-materials.mjs",
@@ -29,5 +30,8 @@
   "optionalDependencies": {
     "@types/three": "^0.188.0",
     "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }
