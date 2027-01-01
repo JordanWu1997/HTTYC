@@ -80,4 +80,8 @@ export {
   LivingEnvironment,
   InteractiveProps,
   SoundAndTactile,
+  HTTYC_COAT_PALETTE,
+  HTTYC_PROP_PALETTE,
+  resolveCoatPalette,
+  type CoatPaletteSpec,
 } from '../../packages/core/index';

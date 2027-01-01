@@ -1,72 +1,85 @@
 # HTTYC — How To Train Your Cat
 
-A standalone, framework-free **2.5D autonomous cat companion SDK** extracted from **Purrfolio** (*Noir*). HTTYC keeps all companion physics, pluggable world objects, and configuration UI cleanly separated from host websites while exposing a tiny versioned API (`apiVersion = 1`) and an optional OpenAI-compatible LLM client.
+A standalone, framework-free **2.5D & 3D autonomous cat companion SDK** (`apiVersion = 1`) featuring **Noir** — real 2.5D physics, decoupled **Calico / Obsidian** coats, **58 OOP cat actions** in a LINE-Sticker Studio, pluggable gravity-obeying World Objects, optional lazy-loaded **Three.js 3D** orbital views, real cat audio (`meow.mp3`), and an optional OpenAI-compatible `/v1` client.
 
-## Features
-- **Zero framework overhead & 60fps zero-reflow engine:** Pure TypeScript + SVG + scoped CSS (`dist/httyc.es.js` + `dist/httyc.css`) with zero per-frame layout reflows (`getBoundingClientRect` cached outside `rAF`), dirty-checked `translate3d` + CSS variable writes, and scoped surface scanning.
-- **Decoupled Coat vs. Website Theme:** Switch freely between **🧡 Calico** and **🖤 Obsidian** coats (`setCoat('calico' | 'obsidian')`) in both 2.5D and 3D independently of whether the host website is in Light or Dark mode!
-- **Real 2.5D physics on PC & Phone:** Fixed `60 Hz` timestep, downward gravity (`+1650 px/s²`), friction, momentum, ballistic jump reachability, swept landings on page cards, lines, buttons, and bottom navigation docks, plus real-DOM occlusion.
-- **Independent feline brain, Behavior Test Loop & Trace Mouse:** Continuous needs, personality traits, `156°` perception cone, procedural breathing/tail/slow-blinks, circadian phase drift, a **🧪 Test Loop** mode (`setTestMode(true)`) that pauses random motion switching to repeatedly test one behavior at a time, and a toggleable **Trace Mouse** mode (`setCursorTrackEnabled`).
-- **Interactive Kitty Talkback & Extensible Real Cat Audio (`meow.mp3`):** Built-in talkback textbox (`talkToCat(text)`) where Noir responds in text and performs matching actions/objects, paired with opt-in real cat voice playback (`assets/sounds/meow.mp3`, muted by default) and `registerSound(behavior, url)` for per-behavior custom audio clips.
-- **Two Care System Modes (`Instant` vs. `World Objects`):**
-  - **Instant Mode:** Eat, drink, use litter, and nap immediately anywhere.
-  - **World Objects Mode:** Places draggable, gravity-obeying **Food Bowl**, **Water / Milk Dish** (click to swap water↔milk & refill), **Litter Box**, and **Cat Bed** objects inside `#httyc-objects-layer` — Noir only eats, drinks, uses litter, and naps at the corresponding object regions.
-- **Draggable World Objects & Toys:** Self-contained **Paper Box**, **Yarn Ball**, **Catnip**, **Feather Wand**, and **Red Laser Pointer** (plus custom pluggable `HttycWorldObject` registration via `pet.objects.register(...)`).
-- **OOP Cat Actions & LINE-Sticker Studio (`CatAction` + `ActionRegistry`):** Every one of the 58 behaviors is a self-contained OOP `CatAction` object browsed in a visual LINE-sticker-style grid (`🎨 Stickers`). Tap any sticker to play/loop it, or click `⚙` to tune its **Emote Bubbles**, **Talkback Reply & Trigger Keywords**, **Sound URL / Upload / Pitch / Volume / Clip Length**, **Duration**, and **Auto-Roam Weight** — plus **✨ Clone as New Sticker** and **Export / Import Sticker Pack JSON**.
-- **Mountable UI Panels:** `pet.mountPlaygroundArena(el)` (Free Page ↔ Mini Stage, live `🎨 2.5D ↔ 🧊 3D` switcher, `🧪 Test Loop`, Kitty Talkback bar, World Objects & LINE-Sticker Studio) and `pet.mountConfigPanel(el)` (Profile, Coat Color, Test Loop, Care Mode, Trace Mouse, Roam, `meow.mp3` Sound, Size, Energy & Quick Care).
-- **Guided pointing (`goTo`):** Walk/hop Noir beside any `Element` or `Range` with an optional non-blocking highlight ring and emote.
-- **Optional OpenAI-compatible client:** `HttycLlmClient` connects standalone/desktop HTTYC to any `/v1` endpoint (such as Purrfolio's optional, **disabled-by-default** read-only `/v1/*` gateway, Ollama, or llama.cpp).
+<p align="center">
+  <strong>Quick Links:</strong>
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#kitty-playground-page">Kitty Page</a> ·
+  <a href="#25d-vs-3d-spec">2.5D vs 3D Spec</a> ·
+  <a href="#3d-showcase">3D Showcase</a> ·
+  <a href="#sticker-studio">Sticker Studio</a> ·
+  <a href="#behavior-wardrobe">58 Behaviors</a> ·
+  <a href="#embed-sdk">Embed SDK</a> ·
+  <a href="#test-update-pipeline">Test-Update Pipeline</a> ·
+  <a href="#docs">Docs</a>
+</p>
+
+<p align="center">
+  <img src="./docs/assets/demo-3d-light-mode.png" alt="Live 3D Obsidian Noir on a warm light-mode page demonstrating decoupled coat and theme" width="88%" /><br/>
+  <sub><em>Live Three.js 3D mode with <strong>Obsidian coat</strong> on a warm <strong>light-mode page</strong> — coat color is decoupled from website theme, paired with <code>🧪 Test Loop</code> and Kitty Talkback.</em></sub>
+</p>
+
+---
 
 ## Quickstart
+
+Try Noir locally in 10 seconds:
+
 ```bash
-npm run build        # emits dist/httyc.es.js, dist/httyc.css, dist/index.d.ts
-npm test             # runs 18 Node built-in unit tests (physics, objects, OOP actions, sticker packs, audio, LLM client)
-npm run playground   # serves apps/playground/ at http://127.0.0.1:5173/
+npm run build        # emits dist/httyc.es.js, dist/httyc-3d.es.js, dist/httyc.css, dist/index.d.ts, sounds & 58 stickers
+npm run playground   # opens the Kitty Page at http://127.0.0.1:5173/
+npm run pipeline     # runs Build -> 2.5D/3D Material Audit -> Unit & Parity Tests
 ```
 
-## Embed SDK (`apiVersion: 1`)
-```ts
-import { apiVersion, mountHttyc } from 'httyc';
-import 'httyc/httyc.css';
+---
 
-if (apiVersion !== 1) throw new Error('Unsupported HTTYC API');
+## Kitty Playground Page
 
-const pet = mountHttyc({
-  rootEl: document.getElementById('pet-root'),
-  onActivate: () => openChat(),
-  narrate: (text, mood) => updateStatusBar(text, mood),
-});
+`apps/playground/index.html` is the standalone, easy-access **Kitty Page** served by `npm run playground`:
 
-pet.mountPlaygroundArena(document.getElementById('httyc-arena'));
-pet.mountConfigPanel(document.getElementById('httyc-config'), {
-  expanded: true,
-  showToybox: false,
-  showTricks: false,
-});
+- **Sticky Quick-Access Bar:** Jump straight to **Play & 3D**, **Stickers**, **Settings & Care**, **Guided `goTo`**, or **AI `/v1`**, plus live top-right toggles for **Coat** (`🧡 Calico` / `🖤 Obsidian`), **Page Theme** (`☀️` / `🌙`), and **Sound** (`🔇` / `🔊`).
+- **1-Click Hero Strip:** Immediately see Noir's current behavior, coat, and energy `%`, and trigger **🧊 Open 3D View**, **🎨 Browse Stickers**, **🧪 Test Loop**, **📦 Box**, **🧶 Yarn**, **🔴 Laser**, **🎲 Random Trick**, or **🥰 Pet** without scrolling.
+- **Full Mountable Panels:** `PlaygroundArena` (Free Page ↔ Mini Stage, `2.5D ↔ 3D`, Talkback bar, World Objects & LINE-Sticker Studio) + `ConfigPanel` + Guided Pointing (`goTo`) demo + Optional `/v1` LLM Client.
 
-pet.setCoat('obsidian');       // decoupled from website light/dark theme!
-pet.setTestMode(true);         // loop selected behavior without random switching
-pet.talkToCat('slow blink');   // triggers behavior + sound + feline text reply
-pet.registerSound('hiss', '/sounds/hiss.mp3'); // extensible per-behavior audio
-pet.actions.update('blep', { emotes: ['😛 custom!'], sound: { playbackRate: 1.3 } });
-pet.actions.clone('headbonk', { title: '💥 Mega Bonk', keywords: ['megabonk'] });
-const packJson = JSON.stringify(pet.exportActionPack('My Pack'));
-pet.importActionPack(packJson);
-pet.setCareMode('objects');
-pet.setCursorTrackEnabled(true);
-pet.toggleObject('paper_box', true);
-await pet.goTo(document.querySelector('#submit-btn'), { mark: true, say: 'Click here!' });
-// Later:
-pet.destroy();
-```
+---
 
-## Connecting to Purrfolio
-- **As Purrfolio's embedded companion:** Purrfolio runs `npm run sync:httyc` to copy `dist/httyc.es.js` + `dist/httyc.css` into `src/vendor/httyc/` and mounts the companion controls on its dedicated `/kitty/` integration page. All website-mutating LLM actions stay strictly in Purrfolio.
-- **Standalone / future Linux Desktop Pet:** Enable **External OpenAI Gateway (`/v1/*`)** in Purrfolio Studio → LLM Settings (disabled by default), generate a Bearer key, add your origin to Allowed CORS Origins, and point `HttycLlmClient` (or the Playground panel) at `https://<your-domain>/v1`.
+## 2.5D vs 3D Spec
 
-## 🎨 OOP Cat Actions & LINE-Sticker Studio
+Both renderers obey the canonical **[2.5D & 3D Cat Specification](./docs/superpowers/specs/2027-01-01-25d-3d-cat-spec.md)** and share one single palette source of truth (`packages/core/palette.ts` ↔ `character/packs/noir/character.json`).
 
-Every one of HTTYC's 58 cat behaviors is modeled as a self-contained OOP **`CatAction`** instance managed by **`ActionRegistry`** (`packages/actions/`), mirroring the LINE Sticker Store paradigm: browse square animated stickers, tap to play (or loop continuously in `🧪 Test Loop`), click **`⚙`** to tune sound, text, keywords, duration, and auto-roam weight action-by-action, clone any pose with **`✨ Clone as New Sticker`**, and share packs via **`httyc-sticker-pack-v1` JSON Export/Import**.
+| Capability | 2.5D Volumetric SVG (`httyc`) | 3D Three.js WebGL (`httyc/3d`) |
+| --- | --- | --- |
+| **Bundle / Deps** | `dist/httyc.es.js` — **0 runtime deps** | `dist/httyc-3d.es.js` — lazy-loaded (`three` optional) |
+| **Perspectives / Camera** | 4 clean views (Front, 3/4, Side, Back) + Live2D `--px`/`--py` parallax | Full **360° interactive drag-to-orbit** + `ResizeObserver` sizing |
+| **Anatomy Invariants** | Strictly 2 ears, ≤ 4 legs/paws, 1 tail, pink toe beans, height-scaled shadow | Strictly 2 ears, 4 articulated legs + 3D toe beans, 5-segment tail |
+| **Decoupled Coats** | `[data-httyc-coat="calico" \| "obsidian"]` independent of `html.dark` | `renderer3d.setCoat('calico' \| 'obsidian')` + luminous `#f9cf4a` Obsidian closed lids |
+| **58-Behavior Parity** | All 58 behaviors + 4-view volumetric gradients & zero-reflow CSS | All 58 behaviors + non-fanged `ekekek`, Koban coin, thought bubble, Zzz & clean frame reset |
+| **Accessibility & Perf** | `prefers-reduced-motion` guard, 60fps dirty-checked `translate3d` | Pauses `rAF` on `document.hidden`, full GPU disposal on `destroy()` |
+
+### Shared Key Features
+- **Decoupled Coat vs. Theme:** Switch freely between **🧡 Calico** and **🖤 Obsidian** independently of site Light/Dark mode.
+- **Two Care System Modes (`Instant` vs. `World Objects`):** Eat, drink, use litter, and nap anywhere (`Instant`) or physically walk to draggable **Food Bowl**, **Water / Milk Dish** (click to toggle water↔milk & refill), **Litter Box**, and **Cat Bed** objects (`World Objects`).
+- **Real 2.5D Physics & Occlusion:** Fixed `60 Hz` timestep, downward gravity (`+1650 px/s²`), friction, ballistic jump reachability, swept DOM landings, and real-DOM occlusion behind opaque cards.
+- **Talkback & Real Audio:** Built-in Kitty Talkback (`talkToCat(text)`) + opt-in `meow.mp3` (muted by default) + `registerSound(behavior, url)` per-behavior clip registry.
+- **Trace Mouse & Test Loop:** Toggleable cursor chasing (`setCursorTrackEnabled`) and **🧪 Test Loop** (`setTestMode(true)`) to repeat one behavior continuously.
+
+---
+
+## 3D Showcase
+
+All 3D demos render on the same warm light-mode studio backdrop as the 2.5D wardrobe (`docs/gifs/3d_*.gif`), unlocked live via `load3DRenderer: () => import('httyc/3d')`:
+
+| 3D Showcase | 3D Showcase | 3D Showcase |
+| :---: | :---: | :---: |
+| ![3D Calico Turntable](./docs/gifs/3d_light_turntable_calico.gif)<br/>**3D Calico Turntable** (`slow_blink`)<br/><sub>360° orbital view with procedural Calico coat & floating 3D heart.</sub> | ![3D Obsidian Turntable](./docs/gifs/3d_light_turntable_obsidian.gif)<br/>**3D Obsidian Turntable** (`blep`)<br/><sub>Sleek velvety Obsidian coat with luminous amber eyes & blep.</sub> | ![3D 3AM Zoomies](./docs/gifs/3d_light_zoomie.gif)<br/>**3D 3AM Zoomies** (`zoomie`)<br/><sub>True 3D mid-air bounding 4-legged gallop & contact shadow.</sub> |
+| ![3D Toe Beans](./docs/gifs/3d_light_show_beans.gif)<br/>**3D Toe Beans** (`show_beans`)<br/><sub>Real 3D pink toe-bean pads raised on the 4 articulated legs.</sub> | ![3D Belly Roll](./docs/gifs/3d_light_belly_roll.gif)<br/>**3D Belly Roll** (`belly_trap`)<br/><sub>Full 3D belly-up roll showing all 4 pink-padded paws & happy eyes.</sub> | ![3D Ear Scratch](./docs/gifs/3d_light_hind_scratch.gif)<br/>**3D Ear Scratch** (`hind_scratch`)<br/><sub>Articulated 3D right hind leg fluttering behind the tilted ear.</sub> |
+
+---
+
+## Sticker Studio
+
+Every one of HTTYC's 58 cat behaviors is modeled as an OOP **`CatAction`** inside **`ActionRegistry`** (`packages/actions/`). Browse square animated stickers, tap to play (or loop in `🧪 Test Loop`), click **`⚙`** to tune sound, text, keywords, duration, and auto-roam weight, clone any pose with **`✨ Clone as New Sticker`**, and share packs via **`httyc-sticker-pack-v1` JSON Export/Import**.
 
 | Property | Type | What You Can Tune |
 | --- | --- | --- |
@@ -84,7 +97,7 @@ Every one of HTTYC's 58 cat behaviors is modeled as a self-contained OOP **`CatA
   <tr>
     <td width="72%" valign="top">
       <img src="./docs/assets/sticker-studio-pc.png" alt="Desktop LINE-Sticker Studio — 6-column sticker grid with inline StickerInspector action tuner" />
-      <p align="center"><em>Desktop — 6-column LINE-Sticker Grid &amp; Inline <code>StickerInspector</code> (Text, Talkback, Audio Upload, Pitch, Volume &amp; Auto-Roam)</em></p>
+      <p align="center"><em>Desktop — 6-column LINE-Sticker Grid &amp; Inline <code>StickerInspector</code></em></p>
     </td>
     <td width="28%" valign="top">
       <img src="./docs/assets/sticker-studio-phone.png" alt="Mobile LINE-Sticker Studio — 2-column responsive animated sticker browser" />
@@ -93,31 +106,14 @@ Every one of HTTYC's 58 cat behaviors is modeled as a self-contained OOP **`CatA
   </tr>
 </table>
 
-## 🧊 Optional 3D Three.js Renderer (`httyc/3d`)
+---
 
-Need true 3D orbital views? HTTYC ships an optional, lazy-loaded **Three.js WebGL 3D cat renderer** (`packages/renderer-3d/Noir3DRenderer.ts`, `dist/httyc-3d.es.js`) that shares all **58 behaviors**, decoupled Calico/Obsidian procedural coat textures, 3D pink toe beans, 5-segment articulated tail, and interactive 360° drag-to-orbit while keeping the core 2.5D SDK (`dist/httyc.es.js`) 100% zero-dependency. All 3D demos below use the same warm light-mode studio backdrop as the 2.5D wardrobe.
+## Behavior Wardrobe
 
-| 3D Showcase | 3D Showcase | 3D Showcase |
-| :---: | :---: | :---: |
-| ![3D Calico Turntable](./docs/gifs/3d_light_turntable_calico.gif)<br/>**3D Calico Turntable** (`slow_blink`)<br/><sub>360° orbital view with procedural Calico coat & floating 3D heart.</sub> | ![3D Obsidian Turntable](./docs/gifs/3d_light_turntable_obsidian.gif)<br/>**3D Obsidian Turntable** (`blep`)<br/><sub>Sleek velvety Obsidian coat on light studio backdrop with luminous amber eyes & blep.</sub> | ![3D 3AM Zoomies](./docs/gifs/3d_light_zoomie.gif)<br/>**3D 3AM Zoomies** (`zoomie`)<br/><sub>True 3D mid-air bounding 4-legged gallop & dynamic contact shadow.</sub> |
-| ![3D Toe Beans](./docs/gifs/3d_light_show_beans.gif)<br/>**3D Toe Beans** (`show_beans`)<br/><sub>Real 3D pink toe-bean pads raised on the same 4 articulated legs.</sub> | ![3D Belly Roll](./docs/gifs/3d_light_belly_roll.gif)<br/>**3D Belly Roll** (`belly_trap`)<br/><sub>Calico coat full 3D roll onto back showing all 4 pink-padded paws & happy eyes.</sub> | ![3D Ear Scratch](./docs/gifs/3d_light_hind_scratch.gif)<br/>**3D Ear Scratch** (`hind_scratch`)<br/><sub>Articulated 3D right hind leg fluttering behind the tilted ear.</sub> |
+All **58** visually verified 2.5D animations rendered directly from HTTYC's engine. Click any category below to expand its GIF grid:
 
-<p align="center">
-  <img src="./docs/assets/demo-3d-light-mode.png" alt="Live 3D Obsidian Noir on a light-mode page demonstrating decoupled coat and theme" width="85%" /><br/>
-  <sub><em>Live Three.js 3D mode with <strong>Obsidian coat</strong> on a warm <strong>light-mode page</strong> (coat color is decoupled from website theme), plus <code>🧪 Test Loop</code> and Kitty Talkback.</em></sub>
-</p>
-
-```ts
-pet.mountPlaygroundArena(document.getElementById('httyc-arena'), {
-  load3DRenderer: () => import('httyc/3d'), // unlocks live 🎨 2.5D <-> 🧊 3D toggle!
-});
-```
-
-## 🎭 2.5D Volumetric Behavior Wardrobe (58 Visually Verified Motions)
-
-Every 2.5D animation below uses volumetric fur gradients, neck ambient-occlusion shadows, glassy eye domes, and Live2D-style multi-layer depth parallax (`--px`/`--py`), rendered directly from HTTYC's engine and audited frame-by-frame for feline anatomy (strictly 2 ears, ≤ 4 legs/paws, shoulder-pivoted limbs, and 2.5D contact shadows).
-
-### Face, Tongue & Ears (12)
+<details open>
+<summary><strong>Face, Tongue &amp; Ears (12)</strong></summary>
 
 | Action | Action | Action |
 | :---: | :---: | :---: |
@@ -126,7 +122,10 @@ Every 2.5D animation below uses volumetric fur gradients, neck ambient-occlusion
 | ![🗣️ Ekekek](./docs/gifs/ekekek.gif)<br/>**🗣️ Ekekek** (`ekekek`)<br/><sub>Rapid bird-watching jaw chatter with wide dilated pupils.</sub> | ![💫 Head Shake](./docs/gifs/head_shake.gif)<br/>**💫 Head Shake** (`head_shake`)<br/><sub>Brisk side-to-side head shake to reset whiskers and ears.</sub> | ![😊 Chin Rub](./docs/gifs/chin_rub.gif)<br/>**😊 Chin Rub** (`chin_rub`)<br/><sub>Blissful cheek-and-chin scent marking with closed eyes.</sub> |
 | ![🤧 Sneeze](./docs/gifs/sneeze.gif)<br/>**🤧 Sneeze** (`sneeze`)<br/><sub>Flattened ears and scrunched face followed by a snappy achoo recoil.</sub> | ![✈️ Airplane Ears](./docs/gifs/airplane_ears.gif)<br/>**✈️ Airplane Ears** (`airplane_ears`)<br/><sub>Ears swept flat sideways in annoyed or hyper-alert mode.</sub> | ![📡 Radar Ears](./docs/gifs/radar_ears.gif)<br/>**📡 Radar Ears** (`radar_ears`)<br/><sub>Independent left/right ear swivels scanning ambient sounds.</sub> |
 
-### Paws, Beans & Claws (14)
+</details>
+
+<details>
+<summary><strong>Paws, Beans &amp; Claws (14)</strong></summary>
 
 | Action | Action | Action |
 | :---: | :---: | :---: |
@@ -136,7 +135,10 @@ Every 2.5D animation below uses volumetric fur gradients, neck ambient-occlusion
 | ![🦵 Ear Scratch](./docs/gifs/hind_scratch.gif)<br/>**🦵 Ear Scratch** (`hind_scratch`)<br/><sub>Classic rapid hind-leg flutter scratching behind the right ear.</sub> | ![🪑 Claw Scars](./docs/gifs/scratch_post.gif)<br/>**🪑 Claw Scars** (`scratch_post`)<br/><sub>Energetic vertical clawing motion that stamps temporary fading scratches.</sub> | ![🍞 Knead](./docs/gifs/knead.gif)<br/>**🍞 Knead** (`knead`)<br/><sub>Rhythmic happy "making biscuits" massage with alternating front paws.</sub> |
 | ![👅 Groom](./docs/gifs/groom.gif)<br/>**👅 Groom** (`groom`)<br/><sub>Delicate paw-licking face wash with rhythmic tongue animation.</sub> | ![🏮 Lucky Cat](./docs/gifs/lucky.gif)<br/>**🏮 Lucky Cat** (`lucky`)<br/><sub>Maneki-neko beckoning paw with red collar, gold bell, and Koban coin.</sub> |   |
 
-### Care, Rest & Cozy Poses (13)
+</details>
+
+<details>
+<summary><strong>Care, Rest &amp; Cozy Poses (13)</strong></summary>
 
 | Action | Action | Action |
 | :---: | :---: | :---: |
@@ -146,7 +148,10 @@ Every 2.5D animation below uses volumetric fur gradients, neck ambient-occlusion
 | ![☀️ Cozy Perch](./docs/gifs/sunbeam_nap.gif)<br/>**☀️ Cozy Perch** (`sunbeam_nap`)<br/><sub>Warm sunbeam / stargazing perch nap with gentle breathing.</sub> | ![🐈 Tail Dangle](./docs/gifs/tail_dangle.gif)<br/>**🐈 Tail Dangle** (`tail_dangle`)<br/><sub>Perches tidily with its tail hanging and swaying lazily like a pendulum.</sub> | ![📖 Read Buddy](./docs/gifs/reading_buddy.gif)<br/>**📖 Read Buddy** (`reading_buddy`)<br/><sub>Curious tilted gaze with a cozy floating book icon keeping you company.</sub> |
 | ![🙈 Back-Turned Sit](./docs/gifs/back_sit.gif)<br/>**🙈 Back-Turned Sit** (`back_sit`)<br/><sub>Classic aloof back-view sit calmly swishing its tail away from you.</sub> |   |   |
 
-### Playground, Acrobatics & Quirks (19)
+</details>
+
+<details>
+<summary><strong>Playground, Acrobatics &amp; Quirks (19)</strong></summary>
 
 | Action | Action | Action |
 | :---: | :---: | :---: |
@@ -158,12 +163,83 @@ Every 2.5D animation below uses volumetric fur gradients, neck ambient-occlusion
 | ![🪜 Stair Hop](./docs/gifs/stair_step.gif)<br/>**🪜 Stair Hop** (`stair_step`)<br/><sub>Ballistic side-profile leap climbing between card ledges.</sub> | ![🧗 Wall Climb](./docs/gifs/climb.gif)<br/>**🧗 Wall Climb** (`climb`)<br/><sub>Sleek back-view alternating shoulder climb scaling tall panels.</sub> | ![🌿 Catnip Rush](./docs/gifs/catnip_rush.gif)<br/>**🌿 Catnip Rush** (`catnip_rush`)<br/><sub>Euphoric blep-faced wiggle and dilated eyes after sniffing catnip.</sub> |
 | ![🧶 Graph Yarn](./docs/gifs/yarn_play.gif)<br/>**🧶 Graph Yarn** (`yarn_play`)<br/><sub>Playful chase and bat pose for yarn balls and knowledge-graph lines.</sub> |   |   |
 
+</details>
+
+---
+
+## Embed SDK
+
+```ts
+import { apiVersion, mountHttyc } from 'httyc';
+import 'httyc/httyc.css';
+
+if (apiVersion !== 1) throw new Error('Unsupported HTTYC API');
+
+const pet = mountHttyc({
+  rootEl: document.getElementById('pet-root'),
+  onActivate: () => openChat(),
+  narrate: (text, mood) => updateStatusBar(text, mood),
+});
+
+pet.mountPlaygroundArena(document.getElementById('httyc-arena'), {
+  load3DRenderer: () => import('httyc/3d'), // optional lazy Three.js 3D toggle
+});
+pet.mountConfigPanel(document.getElementById('httyc-config'), {
+  expanded: true,
+  showToybox: false,
+  showTricks: false,
+});
+
+pet.setCoat('obsidian');       // decoupled from website light/dark theme!
+pet.setTestMode(true);         // loop selected behavior without random switching
+pet.talkToCat('slow blink');   // triggers behavior + sound + feline text reply
+pet.registerSound('hiss', '/sounds/hiss.mp3');
+pet.setCareMode('objects');
+await pet.goTo(document.querySelector('#submit-btn'), { mark: true, say: 'Click here!' });
+```
+
+### Connecting to Purrfolio
+- **Embedded companion:** Purrfolio runs `npm run sync:httyc` to copy `dist/httyc.es.js`, `dist/httyc-3d.es.js`, `dist/httyc.css`, `dist/index.d.ts`, `dist/sounds/*`, and `dist/stickers/*.gif` into `/kitty/`. Website-mutating LLM tools stay strictly inside Purrfolio.
+- **Standalone / future Linux Desktop Pet:** Enable **External OpenAI Gateway (`/v1/*`)** in Purrfolio Studio (disabled by default) and point `HttycLlmClient` at `https://<your-domain>/v1` or local Ollama / llama.cpp.
+
+---
+
+## Test-Update Pipeline
+
+HTTYC uses a standardized single-command pipeline (`scripts/verify-pipeline.mjs`) so every 2.5D, 3D, palette, and doc change stays verified:
+
+```bash
+# Standard fast pipeline: Build -> 2.5D/3D Material Audit -> Unit & Parity Tests
+npm run pipeline
+
+# Run only the 2.5D/3D material & link consistency audit
+npm run audit:materials
+
+# Full visual update: Re-render 58 2.5D GIFs + 6 3D GIFs -> Build -> Audit -> Tests
+npm run pipeline:gifs
+
+# Targeted GIF refresh for specific behaviors (uses headless Chromium + ffmpeg)
+node scripts/verify-pipeline.mjs --gifs=thinking,ekekek,lucky
+node scripts/verify-pipeline.mjs --gifs-3d
+```
+
+What `audit-materials.mjs` enforces:
+1. Canonical palette sync between `packages/core/palette.ts` and `character/packs/noir/character.json` (`calico`, `obsidian`, `light`, `dark`).
+2. Clean 4-perspective 2.5D SVG (volumetric gradients in all 4 views, zero stray cross-view crown highlights or yarn balls, aligned care bowl colors).
+3. Self-contained CSS (zero undefined `@keyframes`, `prefers-reduced-motion` guard, decoupled `[data-httyc-coat]` and `[data-httyc-theme="dark"]`).
+4. Clean runtime class toggles (zero duplicate/dead classes, 58/58 `startBehavior` coverage).
+5. Full 3D parity & lifecycle hygiene (58/58 behaviors, Obsidian amber closed lids, `headPivot.scale` reset, non-fanged `ekekek`, Koban coin, thought bubble, Zzz, `visibilitychange` pause, `scene.traverse` GPU disposal, `ResizeObserver` sizing).
+6. Bundle, audio, sticker GIF sync, and zero broken relative links/images in `README.md`.
+
+---
+
 ## Acknowledgments & Inspiration
-- **[jchen790/HowToTrainYourCat](https://github.com/jchen790/HowToTrainYourCat)** — An earlier (2017) web-cat project sharing the playful *How To Train Your Cat* pun, the joyful premise of hanging out with an independent virtual cat in the browser, and the charming real `meow.mp3` audio asset bundled in HTTYC's extensible sound engine.
-- **[YCkao5888/doro_avatar](https://github.com/YCkao5888/doro_avatar)** — Architectural inspiration for cleanly separating a standalone, framework-free embeddable avatar companion SDK (`apiVersion` embed contract, character pack separation, and guided element pointing) from host web applications.
+- **[jchen790/HowToTrainYourCat](https://github.com/jchen790/HowToTrainYourCat)** — An earlier (2017) web-cat project sharing the playful *How To Train Your Cat* pun and the real `meow.mp3` audio asset bundled in HTTYC's sound engine.
+- **[YCkao5888/doro_avatar](https://github.com/YCkao5888/doro_avatar)** — Architectural inspiration for separating a standalone, framework-free embeddable avatar companion SDK (`apiVersion` contract, character packs, and guided element pointing).
 
 ## Docs
-- [docs/HANDOFF.md](./docs/HANDOFF.md) — Engineering handoff, invariants, build/sync commands & polish backlog
-- [docs/ARCHITECTURE_AND_DECISIONS.md](./docs/ARCHITECTURE_AND_DECISIONS.md) — Architecture Decision Records, 60fps performance audit & anatomy log
-- [KITTY_AGENT.md](./KITTY_AGENT.md) — 2.5D physics & autonomy architecture
-- [docs/ROADMAP.md](./docs/ROADMAP.md) — Character packs, guided UX, and planned Linux Desktop Pet
+- [2.5D & 3D Cat Specification](./docs/superpowers/specs/2027-01-01-25d-3d-cat-spec.md) — Canonical anatomy, palette, renderer parity & pipeline spec
+- [KITTY_AGENT.md](./KITTY_AGENT.md) — Standalone 2.5D/3D physics, autonomy & architecture guide
+- [docs/ARCHITECTURE_AND_DECISIONS.md](./docs/ARCHITECTURE_AND_DECISIONS.md) — ADRs (`ADR-01`–`ADR-08`), 60fps perf audit & anatomy fixes
+- [docs/HANDOFF.md](./docs/HANDOFF.md) — Engineering handoff, invariants & sync commands
+- [docs/ROADMAP.md](./docs/ROADMAP.md) — Completed milestones & planned targets

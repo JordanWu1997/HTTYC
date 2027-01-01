@@ -7,4 +7,10 @@ export { BodyLanguageController, type NoirEventType } from './BodyLanguage';
 export { LivingEnvironment } from './LivingEnvironment';
 export { InteractiveProps } from './InteractiveProps';
 export { SoundAndTactile } from './SoundAndTactile';
+export {
+  HTTYC_COAT_PALETTE,
+  HTTYC_PROP_PALETTE,
+  resolveCoatPalette,
+  type CoatPaletteSpec,
+} from './palette';
 export type * from './types';

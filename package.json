@@ -18,6 +18,10 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/httyc.test.mjs",
+    "audit:materials": "node scripts/audit-materials.mjs",
+    "verify": "node scripts/verify-pipeline.mjs",
+    "pipeline": "node scripts/verify-pipeline.mjs",
+    "pipeline:gifs": "node scripts/verify-pipeline.mjs --with-gifs",
     "playground": "node scripts/serve-playground.mjs",
     "gifs": "node scripts/render-behavior-gifs.mjs",
     "gifs:3d": "node scripts/render-3d-showcase.mjs"

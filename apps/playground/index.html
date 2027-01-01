@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HTTYC — How To Train Your Cat Playground</title>
+  <title>HTTYC — Noir Kitty Playground (2.5D &amp; 3D)</title>
   <link rel="stylesheet" href="/dist/httyc.css" />
   <style>
     :root {
@@ -21,93 +21,240 @@
       --dark-panel: #0f0f0e; --dark-panel-ink: #f4f1ea;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
-      margin: 0; font-family: system-ui, -apple-system, sans-serif;
+      margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg); color: var(--ink); min-height: 100vh;
-      padding: 2rem 1.25rem 8rem; line-height: 1.55;
+      line-height: 1.55; padding-bottom: 7.5rem;
     }
-    .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 1.25rem; }
-    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
-    h1 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.3rem); letter-spacing: -0.02em; }
-    .sub { color: var(--muted); font-size: 0.92rem; margin: 0.25rem 0 0; }
+
+    /* Sticky Quick-Access Top Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      max-width: 1040px; margin: 0 auto; padding: 0.65rem 1.25rem;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      text-decoration: none; color: var(--ink); font-weight: 800; font-size: 1rem; letter-spacing: -0.02em;
+    }
+    .brand-dot {
+      width: 0.55rem; height: 0.55rem; border-radius: 999px; background: var(--accent);
+    }
+    .nav-pills {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+    }
+    .nav-pill {
+      text-decoration: none; color: var(--text); font-size: 0.8125rem; font-weight: 600;
+      padding: 0.32rem 0.7rem; border-radius: 999px; border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .nav-pill:hover {
+      background: var(--surface); border-color: var(--line-strong); color: var(--ink);
+    }
+    .top-actions {
+      display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
+    }
+
+    .wrap {
+      max-width: 1040px; margin: 0 auto; padding: 1.5rem 1.25rem 0;
+      display: grid; gap: 1.25rem;
+    }
+    section[id] { scroll-margin-top: 4.5rem; }
+
+    /* Hero & Quick-Play Strip */
+    .hero {
+      background: var(--card); border: 1px solid var(--line); border-radius: 1.15rem;
+      padding: 1.25rem 1.35rem; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+      display: grid; gap: 0.9rem;
+    }
+    .hero-top {
+      display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem;
+    }
+    .eyebrow {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--accent); margin: 0 0 0.25rem;
+    }
+    h1 { margin: 0; font-size: clamp(1.55rem, 3vw, 2.2rem); letter-spacing: -0.025em; line-height: 1.15; }
+    .sub { color: var(--muted); font-size: 0.9375rem; margin: 0.3rem 0 0; max-width: 44rem; }
+    .telemetry {
+      display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center;
+    }
+    .stat-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem; font-weight: 600; color: var(--text);
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 999px; padding: 0.25rem 0.7rem;
+    }
+    .stat-pill.is-ok {
+      background: var(--ok-tint); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+    }
+
+    .quick-bar {
+      display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center;
+      padding-top: 0.75rem; border-top: 1px solid var(--line);
+    }
+
     .card {
-      background: var(--card); border: 1px solid var(--line); border-radius: 1rem;
-      padding: 1.15rem; box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+      background: var(--card); border: 1px solid var(--line); border-radius: 1.1rem;
+      padding: 1.15rem 1.25rem; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+    .section-title {
+      margin: 0 0 0.35rem; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em;
     }
     .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
     .btn {
       border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
-      border-radius: 0.65rem; padding: 0.45rem 0.85rem; font-size: 0.82rem; font-weight: 600;
-      cursor: pointer;
+      border-radius: 0.7rem; padding: 0.45rem 0.85rem; font-size: 0.84rem; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
     .btn:hover { border-color: var(--accent); }
+    .btn:focus-visible, .nav-pill:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
     .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
     html.dark .btn.primary { color: #141413; }
+    .btn.is-active {
+      border-color: var(--accent); background: var(--accent-tint); color: var(--accent);
+    }
+    .btn-sm { padding: 0.34rem 0.7rem; font-size: 0.8rem; border-radius: 999px; }
+
     input {
       background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
-      border-radius: 0.6rem; padding: 0.45rem 0.7rem; font-size: 0.85rem; font-family: inherit;
-      flex: 1; min-width: 180px;
+      border-radius: 0.65rem; padding: 0.48rem 0.75rem; font-size: 0.875rem; font-family: inherit;
+      flex: 1; min-width: 170px;
     }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
-    .status { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: var(--muted); }
+    input:focus { outline: none; border-color: var(--accent); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; }
+    .status {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem; color: var(--muted); margin: 0;
+    }
     #llm-out {
-      white-space: pre-wrap; min-height: 3.5rem; padding: 0.75rem; border-radius: 0.7rem;
-      background: var(--surface); border: 1px solid var(--line); font-size: 0.85rem;
+      white-space: pre-wrap; min-height: 3.75rem; padding: 0.75rem; border-radius: 0.7rem;
+      background: var(--surface); border: 1px solid var(--line); font-size: 0.86rem;
+    }
+    .tips-footer {
+      border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 0.25rem;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+      font-size: 0.82rem; color: var(--muted);
+    }
+    .tips-footer code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: var(--surface); border: 1px solid var(--line); padding: 0.1rem 0.35rem; border-radius: 0.35rem;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div>
-        <h1>HTTYC Playground</h1>
-        <p class="sub">How To Train Your Cat · Self-contained 2.5D companion, pluggable objects &amp; mountable config UI (<code>apiVersion = 1</code>)</p>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>🐱 HTTYC · Noir</span>
+      </a>
+      <nav class="nav-pills" aria-label="Kitty Page Sections">
+        <a href="#section-play" class="nav-pill">Play &amp; 3D</a>
+        <a href="#section-play" id="nav-stickers" class="nav-pill">Stickers (58)</a>
+        <a href="#section-config" class="nav-pill">Settings &amp; Care</a>
+        <a href="#section-tools" class="nav-pill">goTo &amp; /v1</a>
+      </nav>
+      <div class="top-actions">
+        <button id="btn-coat" class="btn btn-sm" type="button" title="Switch kitty coat independently of page theme">🧡 Calico</button>
+        <button id="btn-sound" class="btn btn-sm" type="button" aria-pressed="false" title="Toggle meow.mp3 sound">🔇 Sound</button>
+        <button id="btn-theme" class="btn btn-sm" type="button" title="Toggle page light/dark theme">🌙 Theme</button>
       </div>
-      <div class="row">
-        <button id="btn-coat" class="btn" type="button">🧡 Calico / 🖤 Obsidian Coat</button>
-        <button id="btn-theme" class="btn" type="button">☀️ / 🌙 Page Theme</button>
-        <button id="btn-box" class="btn" type="button">📦 Drop Paper Box</button>
-        <button id="btn-yarn" class="btn" type="button">🧶 Drop Yarn Ball</button>
-        <button id="btn-random" class="btn primary" type="button">Random Trick</button>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <!-- Welcome Hero & 1-Click Quick-Play Strip -->
+    <section class="hero" aria-label="Noir Quick Controls">
+      <div class="hero-top">
+        <div>
+          <p class="eyebrow">HTTYC · How To Train Your Cat · apiVersion 1</p>
+          <h1>Noir Kitty Playground</h1>
+          <p class="sub">
+            Switch freely between <strong>2.5D Volumetric SVG</strong> and <strong>3D Three.js</strong>, decouple <strong>Calico / Obsidian</strong> coats from page theme, drop gravity-obeying toys &amp; care stations, and browse all 58 animated stickers.
+          </p>
+        </div>
+        <div class="telemetry" aria-live="polite">
+          <span class="stat-pill is-ok" id="stat-energy">⚡ 100%</span>
+          <span class="stat-pill" id="stat-behavior">idle</span>
+          <span class="stat-pill" id="stat-coat">calico</span>
+        </div>
       </div>
-    </header>
 
-    <p class="status" id="pet-status" style="margin:0;">Ready — click Noir to pet, drag to toss, or configure below.</p>
+      <p class="status" id="pet-status">Ready — click Noir to pet, drag to toss, or use the 1-click buttons below.</p>
 
-    <!-- Mountable HTTYC Playground Arena (Mini Stage / Free Page + 1-Tap Trick Bar) -->
-    <div id="httyc-arena"></div>
+      <div class="quick-bar">
+        <button id="btn-open-3d" class="btn primary" type="button">🧊 Open 3D View</button>
+        <button id="btn-open-stickers" class="btn" type="button">🎨 Browse Stickers</button>
+        <button id="btn-test-loop" class="btn" type="button">🧪 Test Loop: OFF</button>
+        <button id="btn-box" class="btn" type="button">📦 Box</button>
+        <button id="btn-yarn" class="btn" type="button">🧶 Yarn</button>
+        <button id="btn-laser" class="btn" type="button">🔴 Laser</button>
+        <button id="btn-pet" class="btn" type="button">🥰 Pet</button>
+        <button id="btn-random" class="btn" type="button">🎲 Random</button>
+      </div>
+    </section>
 
-    <!-- Full HTTYC Mountable Configuration Panel (identical UI to Purrfolio /kitty/!) -->
-    <div id="httyc-config"></div>
+    <!-- Primary Playground Arena (2.5D <-> 3D, Talkback, World Objects & 58 Stickers) -->
+    <section id="section-play" aria-label="Interactive Playground Stage">
+      <div id="httyc-arena"></div>
+    </section>
 
-    <div class="grid">
-      <section class="card" id="card-goto">
-        <h2 style="margin:0 0 0.6rem;font-size:1rem;">Guided Pointing (<code>goTo</code>)</h2>
-        <p style="margin:0 0 0.75rem;font-size:0.85rem;color:var(--muted);">
-          Walks/hops Noir beside any DOM element and draws a non-blocking highlight ring.
+    <!-- Companion Configuration & Care Panel -->
+    <section id="section-config" aria-label="Companion Settings and Care">
+      <div id="httyc-config"></div>
+    </section>
+
+    <!-- Guided Pointing (goTo) & Optional OpenAI-Compatible /v1 Client -->
+    <section id="section-tools" class="grid" aria-label="Developer Tools">
+      <div class="card" id="card-goto">
+        <h2 class="section-title">Guided Pointing (<code>goTo</code>)</h2>
+        <p class="sub" style="font-size:0.86rem;margin-bottom:0.85rem;">
+          Walks or hops Noir beside any DOM element and draws a non-blocking highlight ring.
         </p>
         <div class="row">
-          <button id="btn-goto-cfg" class="btn" type="button">Point at Config</button>
+          <button id="btn-goto-play" class="btn" type="button">Point at Stage</button>
+          <button id="btn-goto-cfg" class="btn" type="button">Point at Settings</button>
           <button id="btn-goto-llm" class="btn" type="button">Point at /v1 Client</button>
           <button id="btn-goto-clear" class="btn" type="button">Clear Ring</button>
         </div>
-      </section>
+      </div>
 
-      <section class="card" id="card-llm">
-        <h2 style="margin:0 0 0.5rem;font-size:1rem;">Optional OpenAI-Compatible Client (<code>/v1</code>)</h2>
+      <div class="card" id="card-llm">
+        <h2 class="section-title">Optional OpenAI-Compatible Client (<code>/v1</code>)</h2>
         <div class="row" style="margin-bottom:0.5rem;">
-          <input id="llm-base" value="http://127.0.0.1:8000/v1" placeholder="https://your-site/v1" />
-          <input id="llm-key" type="password" placeholder="Bearer API key" />
-          <input id="llm-model" value="httyc-core" style="max-width:130px;" />
+          <input id="llm-base" value="http://127.0.0.1:8000/v1" placeholder="https://your-site/v1" aria-label="API Base URL" />
+          <input id="llm-key" type="password" placeholder="Bearer API key" aria-label="Bearer API Key" />
+          <input id="llm-model" value="httyc-core" style="max-width:130px;" aria-label="Model Name" />
         </div>
-        <div class="row" style="margin-bottom:0.6rem;">
-          <input id="llm-prompt" value="Say hello as Noir the observatory cat in one playful sentence!" />
+        <div class="row" style="margin-bottom:0.65rem;">
+          <input id="llm-prompt" value="Say hello as Noir the observatory cat in one playful sentence!" aria-label="Chat Prompt" />
           <button id="llm-send" class="btn primary" type="button">Stream Chat</button>
         </div>
         <div id="llm-out">No request sent yet.</div>
-      </section>
-    </div>
-  </div>
+      </div>
+    </section>
+
+    <footer class="tips-footer">
+      <div>
+        <strong>Tips:</strong> Click Noir to pet · Drag Noir or toys to toss with gravity · In 3D mode, drag on the canvas to orbit 360° · Coat &amp; theme are independent.
+      </div>
+      <div>
+        Run <code>npm run pipeline</code> to verify 2.5D/3D parity &amp; build artifacts.
+      </div>
+    </footer>
+  </main>
 
   <div id="httyc-root"></div>
 
@@ -115,6 +262,17 @@
     import { apiVersion, mountHttyc, HttycLlmClient } from '/dist/httyc.es.js';
 
     const statusEl = document.getElementById('pet-status');
+    const statEnergy = document.getElementById('stat-energy');
+    const statBehavior = document.getElementById('stat-behavior');
+    const statCoat = document.getElementById('stat-coat');
+    const btnCoat = document.getElementById('btn-coat');
+    const btnSound = document.getElementById('btn-sound');
+    const btnTheme = document.getElementById('btn-theme');
+    const btnTestLoop = document.getElementById('btn-test-loop');
+    const btnBox = document.getElementById('btn-box');
+    const btnYarn = document.getElementById('btn-yarn');
+    const btnLaser = document.getElementById('btn-laser');
+
     const pet = mountHttyc({
       rootEl: document.getElementById('httyc-root'),
       storagePrefix: 'httyc_pg',
@@ -129,19 +287,78 @@
     pet.mountPlaygroundArena(document.getElementById('httyc-arena'), {
       load3DRenderer: () => import('/dist/httyc-3d.es.js'),
     });
-    pet.mountConfigPanel(document.getElementById('httyc-config'), { expanded: true, showToybox: false, showTricks: false, showVisibleToggle: false });
+    pet.mountConfigPanel(document.getElementById('httyc-config'), {
+      expanded: true,
+      showToybox: false,
+      showTricks: false,
+      showVisibleToggle: false,
+    });
     window.__httyc = pet;
 
-    document.getElementById('btn-coat').onclick = () => {
-      pet.setCoat(pet.getCoat() === 'obsidian' ? 'calico' : 'obsidian');
+    const jumpToArena = (selector) => {
+      const target = document.getElementById('section-play');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const btn = document.querySelector(selector);
+      if (btn) btn.click();
     };
-    document.getElementById('btn-theme').onclick = () => {
+
+    const syncTopUI = () => {
+      const st = pet.getState();
+      const isObs = st.coat === 'obsidian';
+      const isDark = document.documentElement.classList.contains('dark');
+      statEnergy.textContent = `⚡ ${Math.round(st.energy)}%`;
+      statBehavior.textContent = st.behavior;
+      statCoat.textContent = st.coat;
+      btnCoat.textContent = isObs ? '🖤 Obsidian' : '🧡 Calico';
+      btnCoat.classList.toggle('is-active', isObs);
+      btnTheme.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+      btnTestLoop.textContent = st.testMode ? `🧪 Loop: ${pet.getTestBehavior()}` : '🧪 Test Loop: OFF';
+      btnTestLoop.classList.toggle('is-active', st.testMode);
+      btnBox.classList.toggle('is-active', Boolean(pet.objects.get('paper_box')?.isActive()));
+      btnYarn.classList.toggle('is-active', Boolean(pet.objects.get('yarn_ball')?.isActive()));
+      btnLaser.classList.toggle('is-active', st.laser);
+
+      const globalSoundBtn = document.getElementById('fa-sound-toggle');
+      const soundOn = globalSoundBtn?.getAttribute('aria-pressed') === 'true';
+      btnSound.textContent = soundOn ? '🔊 Sound' : '🔇 Sound';
+      btnSound.setAttribute('aria-pressed', String(soundOn));
+      btnSound.classList.toggle('is-active', soundOn);
+    };
+
+    btnCoat.onclick = () => pet.setCoat(pet.getCoat() === 'obsidian' ? 'calico' : 'obsidian');
+    btnTheme.onclick = () => {
       const dark = document.documentElement.classList.toggle('dark');
       pet.setTheme(dark ? 'dark' : 'light');
+      syncTopUI();
     };
-    document.getElementById('btn-box').onclick = () => pet.toggleObject('paper_box');
-    document.getElementById('btn-yarn').onclick = () => pet.toggleObject('yarn_ball');
+    btnSound.onclick = () => {
+      const globalSoundBtn = document.getElementById('fa-sound-toggle');
+      if (globalSoundBtn) {
+        globalSoundBtn.click();
+      } else {
+        pet.playSound('meow', true);
+      }
+      setTimeout(syncTopUI, 30);
+    };
+
+    document.getElementById('btn-open-3d').onclick = () => jumpToArena('[data-pg-render="3d"]');
+    document.getElementById('btn-open-stickers').onclick = () => jumpToArena('[data-pg-tab="behaviors"]');
+    document.getElementById('nav-stickers').onclick = (e) => {
+      e.preventDefault();
+      jumpToArena('[data-pg-tab="behaviors"]');
+    };
+    btnTestLoop.onclick = () => pet.setTestMode(!pet.isTestMode());
+    btnBox.onclick = () => pet.toggleObject('paper_box');
+    btnYarn.onclick = () => pet.toggleObject('yarn_ball');
+    btnLaser.onclick = () => pet.setLaserActive(!pet.isLaserActive());
+    document.getElementById('btn-pet').onclick = () => {
+      pet.startBehavior('headbonk');
+      pet.showEmote('🥰 *purr purr~*', 1800);
+    };
     document.getElementById('btn-random').onclick = () => pet.playRandomTrick();
+
+    document.getElementById('btn-goto-play').onclick = () =>
+      pet.goTo(document.getElementById('section-play'), { mark: true, say: 'Play with me here!' });
     document.getElementById('btn-goto-cfg').onclick = () =>
       pet.goTo(document.getElementById('httyc-config'), { mark: true, say: 'Train me here!' });
     document.getElementById('btn-goto-llm').onclick = () =>
@@ -169,6 +386,9 @@
         pet.setMood('alert');
       }
     };
+
+    pet.subscribe(syncTopUI);
+    syncTopUI();
   </script>
 </body>
 </html>

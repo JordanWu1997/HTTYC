@@ -15,8 +15,23 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GIF_DIR = path.join(ROOT, 'docs', 'gifs');
 const TMP_DIR = '/tmp/httyc-gif-frames';
-const SHEET_DIR = '/home/ubuntu/.gemini/antigravity-cli/brain/8239c61b-2647-48fd-aa19-541f9708e25c/scratch/httyc_wardrobe_audit';
-const CHROME = '/home/ubuntu/.cache/ms-playwright/chromium-1208/chrome-linux/chrome';
+const SHEET_DIR = process.env.HTTYC_AUDIT_DIR || '/tmp/httyc-audit-sheets';
+
+function findChrome() {
+  if (process.env.HTTYC_CHROME && fs.existsSync(process.env.HTTYC_CHROME)) return process.env.HTTYC_CHROME;
+  const pwDir = path.join(process.env.HOME || '/home/ubuntu', '.cache', 'ms-playwright');
+  if (fs.existsSync(pwDir)) {
+    for (const d of fs.readdirSync(pwDir).filter((n) => n.startsWith('chromium-')).sort().reverse()) {
+      const candidate = path.join(pwDir, d, 'chrome-linux', 'chrome');
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  for (const sys of ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome']) {
+    if (fs.existsSync(sys)) return sys;
+  }
+  throw new Error('Chromium binary not found. Set HTTYC_CHROME=/path/to/chrome.');
+}
+const CHROME = findChrome();
 
 fs.mkdirSync(GIF_DIR, { recursive: true });
 fs.mkdirSync(TMP_DIR, { recursive: true });

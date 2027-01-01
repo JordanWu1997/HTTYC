@@ -4,6 +4,22 @@
   "title": "HTTYC Character Pack",
   "type": "object",
   "required": ["id", "name", "version", "coats", "personality", "physics"],
+  "$defs": {
+    "coatSpec": {
+      "type": "object",
+      "required": ["label", "primary", "secondary", "eyeColor"],
+      "properties": {
+        "label": { "type": "string" },
+        "primary": { "type": "string" },
+        "secondary": { "type": "string" },
+        "accent": { "type": "string" },
+        "innerEar": { "type": "string" },
+        "eyeColor": { "type": "string" },
+        "closedLid": { "type": "string" },
+        "pawPad": { "type": "string" }
+      }
+    }
+  },
   "properties": {
     "id": { "type": "string", "minLength": 1 },
     "name": { "type": "string", "minLength": 1 },
@@ -13,28 +29,10 @@
       "type": "object",
       "required": ["light", "dark"],
       "properties": {
-        "light": {
-          "type": "object",
-          "required": ["label", "primary", "secondary", "eyeColor"],
-          "properties": {
-            "label": { "type": "string" },
-            "primary": { "type": "string" },
-            "secondary": { "type": "string" },
-            "accent": { "type": "string" },
-            "eyeColor": { "type": "string" }
-          }
-        },
-        "dark": {
-          "type": "object",
-          "required": ["label", "primary", "secondary", "eyeColor"],
-          "properties": {
-            "label": { "type": "string" },
-            "primary": { "type": "string" },
-            "secondary": { "type": "string" },
-            "accent": { "type": "string" },
-            "eyeColor": { "type": "string" }
-          }
-        }
+        "calico": { "$ref": "#/$defs/coatSpec" },
+        "obsidian": { "$ref": "#/$defs/coatSpec" },
+        "light": { "$ref": "#/$defs/coatSpec" },
+        "dark": { "$ref": "#/$defs/coatSpec" }
       }
     },
     "personality": {

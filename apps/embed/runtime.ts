@@ -1223,7 +1223,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
         behavior === 'tightrope' ||
         isClimbingApproach);
 
-    launcher.classList.toggle('cat-airborne', !onGround);
     launcher.classList.toggle('cat-side', useSide);
     launcher.classList.toggle('cat-3q', use3Q);
     launcher.classList.toggle('cat-back', useBack);
@@ -1231,7 +1230,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     launcher.classList.toggle('cat-walking', moving && (((behavior === 'walk' || behavior === 'go_station') && onGround) || isClimbingApproach));
     launcher.classList.toggle('cat-sprint', isSprinting && onGround);
     launcher.classList.toggle('cat-stare', active && behavior === 'predator_stare');
-    launcher.classList.toggle('cat-zoomie', moving && !isSprinting && (((behavior === 'zoomie' || behavior === 'chase_yarn_toy') && onGround) || isChasing));
     launcher.classList.toggle('cat-stalk', moving && behavior === 'stalk' && onGround);
     launcher.classList.toggle('cat-crouch', active && (behavior === 'crouch' || behavior === 'jump_prepare'));
     launcher.classList.toggle('cat-pounce', active && (behavior === 'pounce' || behavior === 'jump_cursor_try' || behavior === 'jump_cursor_catch'));
@@ -1243,7 +1241,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     launcher.classList.toggle('cat-thinking', active && behavior === 'thinking');
     launcher.classList.toggle('cat-show-beans', active && behavior === 'show_beans');
     launcher.classList.toggle('cat-screen-tap', active && behavior === 'screen_tap');
-    launcher.classList.toggle('cat-airplane-ears', active && behavior === 'airplane_ears');
     launcher.classList.toggle('cat-radar-ears', active && behavior === 'radar_ears');
     launcher.classList.toggle('cat-yawn', active && behavior === 'yawn');
     launcher.classList.toggle('cat-lip-lick', active && behavior === 'lip_lick');
@@ -1255,10 +1252,8 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     launcher.classList.toggle('cat-belly-trap', active && behavior === 'belly_trap');
     launcher.classList.toggle('cat-bunny-kick', active && behavior === 'bunny_kick');
     launcher.classList.toggle('cat-slow-poke', active && behavior === 'slow_poke');
-    launcher.classList.toggle('cat-knock-off', active && behavior === 'knock_off');
     launcher.classList.toggle('cat-air-biscuits', active && behavior === 'air_biscuits');
     launcher.classList.toggle('cat-ear-wash', active && behavior === 'ear_wash');
-    launcher.classList.toggle('cat-sit-cursor', active && behavior === 'sit_on_cursor');
     launcher.classList.toggle('cat-box-sit', active && behavior === 'box_trap' && propsSim.box.occupied);
     launcher.classList.toggle('cat-tail-dangle', active && behavior === 'tail_dangle');
     launcher.classList.toggle('cat-liquid', active && behavior === 'liquid_cat');
@@ -1283,7 +1278,6 @@ export function mountHttyc(opts: HttycMountOptions = {}): HttycHandle {
     launcher.classList.toggle('cat-eating', active && behavior === 'eat');
     launcher.classList.toggle('cat-drinking', active && behavior === 'drink');
     launcher.classList.toggle('cat-litter', active && behavior === 'use_litter');
-    launcher.classList.toggle('cat-mad', false);
     launcher.classList.toggle('cat-airplane-ears', active && (behavior === 'airplane_ears' || behavior === 'mad_demand'));
     launcher.classList.toggle('cat-stretch', active && behavior === 'stretch');
     launcher.classList.toggle('cat-arch', active && (behavior === 'arch' || behavior === 'startle'));

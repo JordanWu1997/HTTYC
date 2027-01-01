@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HTTYC_COAT_PALETTE, HTTYC_PROP_PALETTE } from '../core/palette';
 
 export interface Noir3DOptions {
   container: HTMLElement;
@@ -15,17 +16,18 @@ export interface Noir3DOptions {
  * Generates a crisp procedural Calico or Obsidian PBR/Toon coat texture using Canvas2D
  * so 3D Noir needs zero external image assets and switches coats instantaneously!
  */
-function createCoatTexture(theme: 'light' | 'dark'): THREE.CanvasTexture {
+function createCoatTexture(coat: 'calico' | 'obsidian'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
+  const pal = HTTYC_COAT_PALETTE[coat];
 
-  if (theme === 'dark') {
+  if (coat === 'obsidian') {
     const grad = ctx.createLinearGradient(0, 0, 0, 512);
     grad.addColorStop(0, '#363330');
     grad.addColorStop(0.55, '#1f1d1c');
-    grad.addColorStop(1, '#131211');
+    grad.addColorStop(1, pal.accent);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
     // Subtle velvety fur micro-texture
@@ -37,14 +39,14 @@ function createCoatTexture(theme: 'light' | 'dark'): THREE.CanvasTexture {
     }
   } else {
     const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0, '#fffdf8');
+    grad.addColorStop(0, pal.primary);
     grad.addColorStop(0.65, '#f8f0e2');
     grad.addColorStop(1, '#ebe0cc');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
 
     // Warm Calico Ginger patches
-    ctx.fillStyle = '#c9673b';
+    ctx.fillStyle = pal.accent;
     const gingerPatches = [
       [110, 140, 88, 66, 0.3],
       [370, 175, 95, 72, -0.25],
@@ -58,7 +60,7 @@ function createCoatTexture(theme: 'light' | 'dark'): THREE.CanvasTexture {
     }
 
     // Calico Charcoal patches
-    ctx.fillStyle = '#262422';
+    ctx.fillStyle = pal.secondary;
     const darkPatches = [
       [185, 115, 68, 52, -0.35],
       [310, 260, 78, 58, 0.2],
@@ -71,6 +73,23 @@ function createCoatTexture(theme: 'light' | 'dark'): THREE.CanvasTexture {
     }
   }
 
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createZzzTexture(glyph: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 64, 64);
+  ctx.fillStyle = HTTYC_PROP_PALETTE.thinkAccent;
+  ctx.font = '700 44px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(glyph, 32, 34);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
@@ -92,8 +111,9 @@ export class Noir3DRenderer {
   private lastTs = 0;
   private elapsed = 0;
   private behavior = 'idle';
-  private theme: 'light' | 'dark';
+  private coat: 'calico' | 'obsidian';
   private destroyed = false;
+  private interactiveOrbit = true;
 
   // Interactive 3D Orbit State
   private orbitYaw = 0.24;
@@ -104,13 +124,24 @@ export class Noir3DRenderer {
   private lastPtrX = 0;
   private lastPtrY = 0;
 
-  // Materials swapped on coat change
+  // Bound event listeners for clean disposal
+  private onPointerDown?: (e: PointerEvent) => void;
+  private onPointerMove?: (e: PointerEvent) => void;
+  private onPointerUp?: (e: PointerEvent) => void;
+  private onVisibilityChange?: () => void;
+
+  // Materials & textures swapped on coat change / disposed on destroy
   private coatMat: THREE.MeshStandardMaterial;
   private earLMat: THREE.MeshStandardMaterial;
   private earRMat: THREE.MeshStandardMaterial;
   private pawAccentMat: THREE.MeshStandardMaterial;
+  private pawCharcoalMat: THREE.MeshStandardMaterial;
   private innerEarMat: THREE.MeshStandardMaterial;
+  private amberMat!: THREE.MeshStandardMaterial;
+  private closedLidMat!: THREE.MeshStandardMaterial;
   private coatTex: THREE.CanvasTexture;
+  private shadowTex!: THREE.CanvasTexture;
+  private zzzTextures: THREE.CanvasTexture[] = [];
 
   // Articulated 3D Rig Nodes (Strictly 2 ears, 4 legs, 5-segment tail)
   private catRoot = new THREE.Group();
@@ -129,6 +160,8 @@ export class Noir3DRenderer {
   private eyeOpenR!: THREE.Group;
   private eyeClosedL!: THREE.Mesh;
   private eyeClosedR!: THREE.Mesh;
+  private mouthSmileGroup!: THREE.Group;
+  private chatterMouthMesh!: THREE.Mesh;
   private tongueMesh!: THREE.Mesh;
   private yawnMouthGroup!: THREE.Group;
   private hissMouthGroup!: THREE.Group;
@@ -136,6 +169,10 @@ export class Noir3DRenderer {
 
   // Action-specific 3D props
   private heartProp!: THREE.Group;
+  private thinkBubbleProp!: THREE.Group;
+  private thinkDots: THREE.Mesh[] = [];
+  private zzzProp!: THREE.Group;
+  private zzzSprites: THREE.Sprite[] = [];
   private luckyProp!: THREE.Group;
   private foodBowlProp!: THREE.Group;
   private waterDishProp!: THREE.Group;
@@ -149,9 +186,11 @@ export class Noir3DRenderer {
 
   constructor(opts: Noir3DOptions) {
     this.container = opts.container;
-    this.theme = opts.coat
-      ? (opts.coat === 'obsidian' ? 'dark' : 'light')
-      : (opts.theme ?? 'light');
+    this.coat = opts.coat
+      ? opts.coat
+      : (opts.theme === 'dark' ? 'obsidian' : 'calico');
+    this.interactiveOrbit = opts.interactiveOrbit !== false;
+    const pal = HTTYC_COAT_PALETTE[this.coat];
 
     const w = opts.width || Math.max(220, this.container.clientWidth || 320);
     const h = opts.height || Math.max(190, this.container.clientHeight || 220);
@@ -186,27 +225,31 @@ export class Noir3DRenderer {
     rimLight.position.set(-3.2, 2.7, -2.6);
     this.scene.add(rimLight);
 
-    // Coat & Accent Materials
-    this.coatTex = createCoatTexture(this.theme);
+    // Coat & Accent Materials (driven by canonical HTTYC_COAT_PALETTE)
+    this.coatTex = createCoatTexture(this.coat);
     this.coatMat = new THREE.MeshStandardMaterial({
       map: this.coatTex,
       roughness: 0.76,
       metalness: 0.04,
     });
     this.earLMat = new THREE.MeshStandardMaterial({
-      color: this.theme === 'dark' ? 0x1a1918 : 0x262422,
+      color: this.coat === 'obsidian' ? 0x1a1918 : pal.secondary,
       roughness: 0.78,
     });
     this.earRMat = new THREE.MeshStandardMaterial({
-      color: this.theme === 'dark' ? 0x1a1918 : 0xc9673b,
+      color: this.coat === 'obsidian' ? 0x1a1918 : pal.accent,
       roughness: 0.78,
     });
     this.pawAccentMat = new THREE.MeshStandardMaterial({
-      color: this.theme === 'dark' ? 0x1a1918 : 0xfff8ec,
+      color: this.coat === 'obsidian' ? 0x1a1918 : 0xfff8ec,
+      roughness: 0.78,
+    });
+    this.pawCharcoalMat = new THREE.MeshStandardMaterial({
+      color: this.coat === 'obsidian' ? 0x1a1918 : pal.secondary,
       roughness: 0.78,
     });
     this.innerEarMat = new THREE.MeshStandardMaterial({
-      color: this.theme === 'dark' ? 0x7a4c56 : 0xf0aeb8,
+      color: pal.innerEar,
       roughness: 0.85,
     });
 
@@ -214,23 +257,43 @@ export class Noir3DRenderer {
     this.buildActionProps();
     this.scene.add(this.catRoot);
 
-    if (opts.interactiveOrbit !== false) {
+    if (this.interactiveOrbit) {
       this.bindOrbit();
+    }
+    this.onVisibilityChange = () => {
+      if (this.destroyed) return;
+      if (document.hidden) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      } else if (!this.rafId) {
+        this.lastTs = 0;
+        this.start();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
     }
     this.start();
   }
 
   private buildCatRig(): void {
-    const pinkPadMat = new THREE.MeshStandardMaterial({ color: 0xf29ab0, roughness: 0.55 });
+    const pal = HTTYC_COAT_PALETTE[this.coat];
+    const pinkPadMat = new THREE.MeshStandardMaterial({ color: pal.pawPad, roughness: 0.55 });
+    const blushMat = new THREE.MeshBasicMaterial({ color: pal.cheekBlush, transparent: true, opacity: 0.42 });
     const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const pupilMat = new THREE.MeshStandardMaterial({ color: 0x100f0f, roughness: 0.15, metalness: 0.1 });
-    const amberMat = new THREE.MeshStandardMaterial({
-      color: 0xf5bf34,
+    this.amberMat = new THREE.MeshStandardMaterial({
+      color: pal.eyeColor,
       emissive: 0x9c6500,
-      emissiveIntensity: 0.25,
+      emissiveIntensity: this.coat === 'obsidian' ? 0.42 : 0.22,
       roughness: 0.2,
     });
-    const closedLidMat = new THREE.MeshStandardMaterial({ color: 0x3b3732, roughness: 0.7 });
+    this.closedLidMat = new THREE.MeshStandardMaterial({
+      color: pal.closedLid,
+      emissive: this.coat === 'obsidian' ? 0x8a6000 : 0x000000,
+      emissiveIntensity: this.coat === 'obsidian' ? 0.45 : 0,
+      roughness: 0.55,
+    });
     const whiskerMat = new THREE.MeshBasicMaterial({ color: 0x8f897e });
 
     // Soft 3D Ground Contact Shadow Disc
@@ -244,10 +307,10 @@ export class Noir3DRenderer {
     sgrad.addColorStop(1, 'rgba(28,22,16,0)');
     sctx.fillStyle = sgrad;
     sctx.fillRect(0, 0, 128, 128);
-    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+    this.shadowTex = new THREE.CanvasTexture(shadowCanvas);
     this.shadowDisc = new THREE.Mesh(
       new THREE.PlaneGeometry(1.75, 1.45),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+      new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false })
     );
     this.shadowDisc.rotation.x = -Math.PI / 2;
     this.shadowDisc.position.y = 0.004;
@@ -279,11 +342,11 @@ export class Noir3DRenderer {
     this.bodyPivot.add(haunchL, haunchR);
 
     // Helper: Build 1 Articulated Leg with Paw & Pink 3D Toe Beans underneath (called strictly 4 times!)
-    const makeLeg = (isFront: boolean): THREE.Group => {
+    const makeLeg = (shaftMat: THREE.Material): THREE.Group => {
       const g = new THREE.Group();
       const legMesh = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.088, isFront ? 0.32 : 0.28, 8, 14),
-        isFront ? this.pawAccentMat : this.coatMat
+        new THREE.CapsuleGeometry(0.088, shaftMat === this.coatMat ? 0.28 : 0.32, 8, 14),
+        shaftMat
       );
       legMesh.position.y = -0.22;
       g.add(legMesh);
@@ -307,24 +370,26 @@ export class Noir3DRenderer {
     };
 
     // Strictly 4 Articulated Legs anchored at shoulders & hips!
-    this.legFL = makeLeg(true);
+    // Front-right shaft uses pawCharcoalMat to match 2.5D Calico asymmetry.
+    this.legFL = makeLeg(this.pawAccentMat);
     this.legFL.position.set(-0.2, -0.08, 0.34);
-    this.legFR = makeLeg(true);
+    this.legFR = makeLeg(this.pawCharcoalMat);
     this.legFR.position.set(0.2, -0.08, 0.34);
-    this.legBL = makeLeg(false);
+    this.legBL = makeLeg(this.coatMat);
     this.legBL.position.set(-0.23, -0.08, -0.34);
-    this.legBR = makeLeg(false);
+    this.legBR = makeLeg(this.coatMat);
     this.legBR.position.set(0.23, -0.08, -0.34);
     this.bodyPivot.add(this.legFL, this.legFR, this.legBL, this.legBR);
 
-    // 5-Segment Articulated Curved 3D Tail
+    // 5-Segment Articulated Curved 3D Tail (base cream/coat, mid ginger band, charcoal tip on Calico)
     let parentTail: THREE.Object3D = this.bodyPivot;
     for (let i = 0; i < 5; i++) {
       const seg = new THREE.Group();
       if (i === 0) seg.position.set(0, 0.06, -0.54);
       else seg.position.set(0, 0.16, -0.03);
       const radius = 0.066 - i * 0.005;
-      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, 0.13, 6, 12), i >= 3 ? this.earRMat : this.coatMat);
+      const tailMat = i >= 3 ? this.earLMat : i === 2 ? this.earRMat : this.coatMat;
+      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, 0.13, 6, 12), tailMat);
       mesh.position.y = 0.08;
       seg.add(mesh);
       parentTail.add(seg);
@@ -340,7 +405,7 @@ export class Noir3DRenderer {
     headMesh.scale.set(1.08, 0.94, 0.98);
     this.headPivot.add(headMesh);
 
-    // Soft Plump Cheeks + Muzzle Snout
+    // Soft Plump Cheeks + Muzzle Snout + Rosy Cheek Blushes
     const cheekGeo = new THREE.SphereGeometry(0.14, 14, 12);
     const cheekL = new THREE.Mesh(cheekGeo, this.pawAccentMat);
     cheekL.position.set(-0.15, -0.09, 0.28);
@@ -348,7 +413,14 @@ export class Noir3DRenderer {
     const cheekR = new THREE.Mesh(cheekGeo, this.pawAccentMat);
     cheekR.position.set(0.15, -0.09, 0.28);
     cheekR.scale.set(1.1, 0.85, 0.72);
-    this.headPivot.add(cheekL, cheekR);
+    const blushGeo = new THREE.SphereGeometry(0.055, 10, 8);
+    const cheekBlushL = new THREE.Mesh(blushGeo, blushMat);
+    cheekBlushL.position.set(-0.22, -0.095, 0.34);
+    cheekBlushL.scale.set(1.2, 0.55, 0.32);
+    const cheekBlushR = new THREE.Mesh(blushGeo, blushMat);
+    cheekBlushR.position.set(0.22, -0.095, 0.34);
+    cheekBlushR.scale.set(1.2, 0.55, 0.32);
+    this.headPivot.add(cheekL, cheekR, cheekBlushL, cheekBlushR);
 
     // Strictly 2 Articulated 3D Ears (Left + Right)
     const buildEar = (mat: THREE.Material, side: -1 | 1): THREE.Group => {
@@ -374,7 +446,7 @@ export class Noir3DRenderer {
       const openG = new THREE.Group();
       openG.position.set(side * 0.155, 0.03, 0.335);
       openG.rotation.y = side * 0.22;
-      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 14), amberMat);
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 14), this.amberMat);
       iris.scale.set(1.0, 1.08, 0.55);
       openG.add(iris);
 
@@ -387,7 +459,7 @@ export class Noir3DRenderer {
       glint.position.set(-0.028, 0.036, 0.062);
       openG.add(glint);
 
-      const closedArc = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 16, Math.PI), closedLidMat);
+      const closedArc = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.015, 8, 16, Math.PI), this.closedLidMat);
       closedArc.position.set(side * 0.155, 0.035, 0.355);
       closedArc.rotation.y = side * 0.22;
       closedArc.rotation.z = Math.PI;
@@ -410,6 +482,28 @@ export class Noir3DRenderer {
     nose.scale.set(1.2, 0.85, 0.75);
     nose.position.set(0, -0.055, 0.395);
     this.headPivot.add(nose);
+
+    // Subtle 3D Curved Cat Smile ("w" mouth)
+    this.mouthSmileGroup = new THREE.Group();
+    const smileMat = new THREE.MeshStandardMaterial({ color: 0x706a62, roughness: 0.7 });
+    const smileArcL = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 6, 12, Math.PI), smileMat);
+    smileArcL.position.set(-0.03, -0.092, 0.392);
+    smileArcL.rotation.z = Math.PI;
+    const smileArcR = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 6, 12, Math.PI), smileMat);
+    smileArcR.position.set(0.03, -0.092, 0.392);
+    smileArcR.rotation.z = Math.PI;
+    this.mouthSmileGroup.add(smileArcL, smileArcR);
+    this.headPivot.add(this.mouthSmileGroup);
+
+    // Cute Non-Fanged Chattering Oval Mouth (ekekek — matches 2.5D!)
+    this.chatterMouthMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 12, 10),
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.chatterMouth, roughness: 0.5 })
+    );
+    this.chatterMouthMesh.scale.set(1.15, 0.82, 0.48);
+    this.chatterMouthMesh.position.set(0, -0.125, 0.386);
+    this.chatterMouthMesh.visible = false;
+    this.headPivot.add(this.chatterMouthMesh);
 
     // 3D Blep Tongue
     this.tongueMesh = new THREE.Mesh(
@@ -473,7 +567,7 @@ export class Noir3DRenderer {
   private buildActionProps(): void {
     // 3D Floating Pink Heart (slow_blink, headbonk)
     this.heartProp = new THREE.Group();
-    const heartMat = new THREE.MeshStandardMaterial({ color: 0xf0658c, emissive: 0x701a35, emissiveIntensity: 0.25, roughness: 0.35 });
+    const heartMat = new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.heart, emissive: 0x701a35, emissiveIntensity: 0.25, roughness: 0.35 });
     const hL = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), heartMat);
     hL.position.set(-0.05, 0.04, 0);
     const hR = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), heartMat);
@@ -486,33 +580,87 @@ export class Noir3DRenderer {
     this.heartProp.visible = false;
     this.catRoot.add(this.heartProp);
 
-    // 3D Lucky Cat Collar + Gold Bell + Koban Coin
+    // 3D Thought Bubble with 3 Animated Dots (thinking)
+    this.thinkBubbleProp = new THREE.Group();
+    const bubbleWhiteMat = new THREE.MeshStandardMaterial({ color: 0xfffefa, roughness: 0.45 });
+    const bubbleDotMat = new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.thinkAccent, roughness: 0.4 });
+    const trail1 = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), bubbleWhiteMat);
+    trail1.position.set(0.34, 1.18, 0.28);
+    const trail2 = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), bubbleWhiteMat);
+    trail2.position.set(0.42, 1.3, 0.3);
+    const cloud = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.28, 8, 12), bubbleWhiteMat);
+    cloud.rotation.z = Math.PI / 2;
+    cloud.scale.set(1.0, 1.0, 0.45);
+    cloud.position.set(0.56, 1.5, 0.32);
+    this.thinkBubbleProp.add(trail1, trail2, cloud);
+    this.thinkDots = [];
+    for (let i = 0; i < 3; i++) {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), bubbleDotMat);
+      dot.position.set(0.45 + i * 0.11, 1.5, 0.375);
+      this.thinkDots.push(dot);
+      this.thinkBubbleProp.add(dot);
+    }
+    this.thinkBubbleProp.visible = false;
+    this.catRoot.add(this.thinkBubbleProp);
+
+    // 3D Floating Zzz Sleep Sprites (nap, sunbeam_nap, croissant_nap)
+    this.zzzProp = new THREE.Group();
+    this.zzzSprites = [];
+    const zGlyphs = ['z', 'Z', 'Z'];
+    this.zzzTextures = zGlyphs.map((g) => createZzzTexture(g));
+    for (let i = 0; i < 3; i++) {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: this.zzzTextures[i], transparent: true, depthWrite: false })
+      );
+      const s = 0.18 + i * 0.05;
+      sp.scale.set(s, s, 1);
+      sp.position.set(0.32 + i * 0.12, 1.02 + i * 0.16, 0.25);
+      this.zzzSprites.push(sp);
+      this.zzzProp.add(sp);
+    }
+    this.zzzProp.visible = false;
+    this.catRoot.add(this.zzzProp);
+
+    // 3D Lucky Cat Collar + Gold Bell + Golden Koban Coin
     this.luckyProp = new THREE.Group();
     const collar = new THREE.Mesh(
       new THREE.TorusGeometry(0.28, 0.036, 10, 24),
-      new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.45 })
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.luckyCollar, roughness: 0.45 })
     );
     collar.rotation.x = Math.PI / 2 + 0.3;
     collar.position.set(0, 0.16, 0.38);
-    const bell = new THREE.Mesh(
-      new THREE.SphereGeometry(0.065, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf7c948, metalness: 0.65, roughness: 0.25 })
-    );
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: HTTYC_PROP_PALETTE.luckyGold,
+      metalness: 0.65,
+      roughness: 0.25,
+    });
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), goldMat);
     bell.position.set(0, 0.06, 0.62);
-    this.luckyProp.add(collar, bell);
+    const kobanCoin = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.028, 20), goldMat);
+    kobanCoin.scale.set(0.76, 1.0, 1.15);
+    kobanCoin.rotation.x = Math.PI / 2 - 0.18;
+    kobanCoin.position.set(-0.11, -0.06, 0.56);
+    const kobanRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.092, 0.012, 8, 20),
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.luckyGoldRim, metalness: 0.6, roughness: 0.3 })
+    );
+    kobanRim.scale.set(0.76, 1.15, 1.0);
+    kobanRim.rotation.x = -0.18;
+    kobanRim.position.set(-0.11, -0.06, 0.575);
+    this.luckyProp.add(collar, bell, kobanCoin, kobanRim);
     this.luckyProp.visible = false;
     this.bodyPivot.add(this.luckyProp);
 
-    // 3D Food Bowl
+    // 3D Food Bowl (canonical palette)
     this.foodBowlProp = new THREE.Group();
     const bowl = new THREE.Mesh(
       new THREE.CylinderGeometry(0.26, 0.31, 0.14, 20),
-      new THREE.MeshStandardMaterial({ color: 0xa34e37, roughness: 0.4 })
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.foodBowl, roughness: 0.4 })
     );
     bowl.position.y = 0.07;
     const kibble = new THREE.Mesh(
       new THREE.SphereGeometry(0.22, 14, 10),
-      new THREE.MeshStandardMaterial({ color: 0xd99a3b, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.foodKibble, roughness: 0.85 })
     );
     kibble.scale.set(1, 0.35, 1);
     kibble.position.y = 0.13;
@@ -521,16 +669,16 @@ export class Noir3DRenderer {
     this.foodBowlProp.visible = false;
     this.catRoot.add(this.foodBowlProp);
 
-    // 3D Water/Milk Dish
+    // 3D Water/Milk Dish (canonical palette)
     this.waterDishProp = new THREE.Group();
     const saucer = new THREE.Mesh(
       new THREE.CylinderGeometry(0.28, 0.25, 0.1, 20),
-      new THREE.MeshStandardMaterial({ color: 0xf2eee5, roughness: 0.3 })
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.waterDishRim, roughness: 0.3 })
     );
     saucer.position.y = 0.05;
     const water = new THREE.Mesh(
       new THREE.CylinderGeometry(0.23, 0.23, 0.02, 20),
-      new THREE.MeshStandardMaterial({ color: 0x5aa9e6, roughness: 0.12, metalness: 0.1 })
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.waterLiquid, roughness: 0.12, metalness: 0.1 })
     );
     water.position.y = 0.1;
     this.waterDishProp.add(saucer, water);
@@ -538,16 +686,16 @@ export class Noir3DRenderer {
     this.waterDishProp.visible = false;
     this.catRoot.add(this.waterDishProp);
 
-    // 3D Litter Box
+    // 3D Litter Box (canonical palette)
     this.litterBoxProp = new THREE.Group();
     const tray = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 0.18, 0.85),
-      new THREE.MeshStandardMaterial({ color: 0x6f9c88, roughness: 0.55 })
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.litterTray, roughness: 0.55 })
     );
     tray.position.y = 0.09;
     const sand = new THREE.Mesh(
       new THREE.BoxGeometry(1.02, 0.05, 0.72),
-      new THREE.MeshStandardMaterial({ color: 0xdfd2b8, roughness: 0.95 })
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.litterSand, roughness: 0.95 })
     );
     sand.position.y = 0.17;
     this.litterBoxProp.add(tray, sand);
@@ -555,11 +703,11 @@ export class Noir3DRenderer {
     this.litterBoxProp.visible = false;
     this.catRoot.add(this.litterBoxProp);
 
-    // 3D Yarn Ball
+    // 3D Yarn Ball (canonical palette)
     this.yarnProp = new THREE.Group();
     const yBall = new THREE.Mesh(
       new THREE.SphereGeometry(0.18, 16, 14),
-      new THREE.MeshStandardMaterial({ color: 0xd97757, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({ color: HTTYC_PROP_PALETTE.yarn, roughness: 0.85 })
     );
     this.yarnProp.add(yBall);
     this.yarnProp.position.set(0.55, 0.18, 0.75);
@@ -618,14 +766,14 @@ export class Noir3DRenderer {
 
   private bindOrbit(): void {
     const dom = this.renderer.domElement;
-    dom.addEventListener('pointerdown', (e: PointerEvent) => {
+    this.onPointerDown = (e: PointerEvent) => {
       this.dragging = true;
       this.lastPtrX = e.clientX;
       this.lastPtrY = e.clientY;
       dom.style.cursor = 'grabbing';
       try { dom.setPointerCapture(e.pointerId); } catch {}
-    });
-    dom.addEventListener('pointermove', (e: PointerEvent) => {
+    };
+    this.onPointerMove = (e: PointerEvent) => {
       if (!this.dragging) return;
       const dx = e.clientX - this.lastPtrX;
       const dy = e.clientY - this.lastPtrY;
@@ -633,35 +781,46 @@ export class Noir3DRenderer {
       this.targetPitch = Math.max(-0.25, Math.min(0.95, this.targetPitch + dy * 0.008));
       this.lastPtrX = e.clientX;
       this.lastPtrY = e.clientY;
-    });
-    const up = (e: PointerEvent) => {
+    };
+    this.onPointerUp = (e: PointerEvent) => {
       this.dragging = false;
       dom.style.cursor = 'grab';
       try { dom.releasePointerCapture(e.pointerId); } catch {}
     };
-    dom.addEventListener('pointerup', up);
-    dom.addEventListener('pointercancel', up);
+    dom.addEventListener('pointerdown', this.onPointerDown);
+    dom.addEventListener('pointermove', this.onPointerMove);
+    dom.addEventListener('pointerup', this.onPointerUp);
+    dom.addEventListener('pointercancel', this.onPointerUp);
   }
 
   setCoat(coat: 'calico' | 'obsidian'): void {
-    this.setTheme(coat === 'obsidian' ? 'dark' : 'light');
+    const nextCoat = coat === 'obsidian' ? 'obsidian' : 'calico';
+    if (this.coat === nextCoat) return;
+    this.coat = nextCoat;
+    const pal = HTTYC_COAT_PALETTE[nextCoat];
+    this.coatTex.dispose();
+    this.coatTex = createCoatTexture(nextCoat);
+    this.coatMat.map = this.coatTex;
+    this.coatMat.needsUpdate = true;
+    this.earLMat.color.set(nextCoat === 'obsidian' ? '#1a1918' : pal.secondary);
+    this.earRMat.color.set(nextCoat === 'obsidian' ? '#1a1918' : pal.accent);
+    this.pawAccentMat.color.set(nextCoat === 'obsidian' ? '#1a1918' : '#fff8ec');
+    this.pawCharcoalMat.color.set(nextCoat === 'obsidian' ? '#1a1918' : pal.secondary);
+    this.innerEarMat.color.set(pal.innerEar);
+    this.amberMat.color.set(pal.eyeColor);
+    this.amberMat.emissiveIntensity = nextCoat === 'obsidian' ? 0.42 : 0.22;
+    this.closedLidMat.color.set(pal.closedLid);
+    this.closedLidMat.emissive.set(nextCoat === 'obsidian' ? '#8a6000' : '#000000');
+    this.closedLidMat.emissiveIntensity = nextCoat === 'obsidian' ? 0.45 : 0;
   }
 
   getCoat(): 'calico' | 'obsidian' {
-    return this.theme === 'dark' ? 'obsidian' : 'calico';
+    return this.coat;
   }
 
+  /** @deprecated Use `setCoat('calico' | 'obsidian')` instead — decoupled from page theme. */
   setTheme(theme: 'light' | 'dark'): void {
-    if (this.theme === theme) return;
-    this.theme = theme;
-    this.coatTex.dispose();
-    this.coatTex = createCoatTexture(theme);
-    this.coatMat.map = this.coatTex;
-    this.coatMat.needsUpdate = true;
-    this.earLMat.color.setHex(theme === 'dark' ? 0x1a1918 : 0x262422);
-    this.earRMat.color.setHex(theme === 'dark' ? 0x1a1918 : 0xc9673b);
-    this.pawAccentMat.color.setHex(theme === 'dark' ? 0x1a1918 : 0xfff8ec);
-    this.innerEarMat.color.setHex(theme === 'dark' ? 0x7a4c56 : 0xf0aeb8);
+    this.setCoat(theme === 'dark' ? 'obsidian' : 'calico');
   }
 
   setBehavior(act: string): void {
@@ -699,12 +858,13 @@ export class Noir3DRenderer {
   stepPose(t: number): void {
     const b = this.behavior;
 
-    // Reset rig to clean neutral quadruped baseline
+    // Reset rig to clean neutral quadruped baseline (zero cross-action state leaks!)
     this.bodyPivot.position.set(0, 0.56, 0);
     this.bodyPivot.rotation.set(0, 0, 0);
     this.bodyPivot.scale.set(1, 1, 1);
     this.headPivot.position.set(0, 0.3, 0.44);
     this.headPivot.rotation.set(0, 0, 0);
+    this.headPivot.scale.set(1, 1, 1);
     this.earLPivot.rotation.set(0, 0, 0.24);
     this.earRPivot.rotation.set(0, 0, -0.24);
     for (const l of [this.legFL, this.legFR, this.legBL, this.legBR]) {
@@ -718,20 +878,31 @@ export class Noir3DRenderer {
     this.legBR.position.set(0.23, -0.08, -0.34);
     this.setEyesClosed(false);
     this.setPupilScale(1.0);
+    this.mouthSmileGroup.visible = true;
+    this.chatterMouthMesh.visible = false;
+    this.chatterMouthMesh.scale.set(1.15, 0.82, 0.48);
     this.tongueMesh.visible = false;
+    this.tongueMesh.position.set(0, -0.145, 0.385);
+    this.tongueMesh.rotation.set(0.45, 0, 0);
     this.yawnMouthGroup.visible = false;
     this.hissMouthGroup.visible = false;
     this.heartProp.visible = false;
+    this.heartProp.position.set(0.36, 1.38, 0.35);
+    this.thinkBubbleProp.visible = false;
+    this.zzzProp.visible = false;
     this.luckyProp.visible = false;
     this.foodBowlProp.visible = false;
     this.waterDishProp.visible = false;
     this.litterBoxProp.visible = false;
     this.yarnProp.visible = false;
+    this.yarnProp.position.set(0.55, 0.18, 0.75);
+    this.yarnProp.rotation.set(0, 0, 0);
     this.bookProp.visible = false;
     this.catnipProp.visible = false;
     this.sunbeamProp.visible = false;
     this.puffSpikes.visible = false;
     this.waterDrops.visible = false;
+    this.waterDrops.position.set(0, 0, 0);
     this.shadowDisc.scale.set(1, 1, 1);
 
     // Subtle universal ribcage breathing
@@ -793,13 +964,17 @@ export class Noir3DRenderer {
       }
     } else if (b === 'yawn') {
       this.setEyesClosed(true);
+      this.mouthSmileGroup.visible = false;
       this.yawnMouthGroup.visible = true;
       this.headPivot.rotation.x = -0.22 - Math.sin(t * 2.5) * 0.08;
     } else if (b === 'lip_lick') {
       this.tongueMesh.visible = true;
       this.tongueMesh.rotation.z = Math.sin(t * 14) * 0.45;
     } else if (b === 'ekekek') {
-      this.hissMouthGroup.visible = Math.sin(t * 28) > 0;
+      // Cute rapid bird-chatter oval mouth (NO angry fangs — matches 2.5D!)
+      this.mouthSmileGroup.visible = false;
+      this.chatterMouthMesh.visible = true;
+      this.chatterMouthMesh.scale.set(1.15, 0.68 + Math.abs(Math.sin(t * 20)) * 0.52, 0.48);
       this.setPupilScale(1.42);
       this.headPivot.rotation.x = -0.18;
     } else if (b === 'head_shake') {
@@ -905,6 +1080,12 @@ export class Noir3DRenderer {
       this.headPivot.rotation.set(0.28, b === 'croissant_nap' ? -0.45 : 0, 0.12);
       for (const l of [this.legFL, this.legFR, this.legBL, this.legBR]) l.visible = false;
       if (b === 'sunbeam_nap') this.sunbeamProp.visible = true;
+      this.zzzProp.visible = true;
+      this.zzzSprites.forEach((sp, i) => {
+        const p = ((t * 0.55) + i * 0.33) % 1;
+        sp.position.set(0.28 + i * 0.11 + p * 0.12, 0.85 + p * 0.62, 0.25);
+        (sp.material as THREE.SpriteMaterial).opacity = Math.sin(p * Math.PI);
+      });
       this.shadowDisc.scale.set(1.2, 1.12, 1);
     } else if (b === 'loaf') {
       this.bodyPivot.position.y = 0.37;
@@ -933,7 +1114,8 @@ export class Noir3DRenderer {
       this.legBL.rotation.x = 0.45;
       this.legBR.rotation.x = 0.45;
     } else if (b === 'tail_dangle') {
-      this.bodyPivot.position.y = 0.48;
+      this.bodyPivot.position.y = 0.44;
+      for (const l of [this.legFL, this.legFR, this.legBL, this.legBR]) l.visible = false;
       this.tailSegs.forEach((seg, idx) => {
         seg.rotation.x = idx === 0 ? -2.35 : -0.15;
         seg.rotation.z = Math.sin(t * 2.5 - idx * 0.4) * 0.25;
@@ -944,7 +1126,16 @@ export class Noir3DRenderer {
       this.headPivot.rotation.z = 0.12;
     } else if (b === 'back_sit') {
       this.bodyPivot.rotation.y = Math.PI;
-    } else if (b === 'butt_wiggle' || b === 'predator_stare') {
+    } else if (b === 'predator_stare') {
+      // Steady low locked-on crouch stare (distinct from butt_wiggle!)
+      this.bodyPivot.position.y = 0.43;
+      this.bodyPivot.rotation.x = 0.14;
+      this.headPivot.rotation.x = -0.14;
+      this.setPupilScale(1.5);
+      this.tailSegs.forEach((seg, idx) => {
+        seg.rotation.z = idx >= 3 ? Math.sin(t * 7.5) * 0.22 : 0;
+      });
+    } else if (b === 'butt_wiggle') {
       this.bodyPivot.position.y = 0.44;
       this.bodyPivot.rotation.z = Math.sin(t * 16) * 0.16;
       this.bodyPivot.rotation.x = 0.15;
@@ -953,8 +1144,17 @@ export class Noir3DRenderer {
     } else if (b === 'crab_walk' || b === 'greebles' || b === 'arch' || b === 'puff' || b === 'hiss' || b === 'startle') {
       this.puffSpikes.visible = true;
       this.setPupilScale(1.42);
-      this.bodyPivot.scale.set(1.06, 1.12, 0.94);
+      if (b === 'arch') {
+        this.bodyPivot.scale.set(0.92, 1.18, 0.9);
+        this.bodyPivot.position.y = 0.62;
+        this.tailSegs.forEach((seg, idx) => { seg.rotation.x = idx === 0 ? -0.15 : 0.04; });
+      } else if (b === 'puff') {
+        this.bodyPivot.scale.set(1.14, 1.12, 1.06);
+      } else {
+        this.bodyPivot.scale.set(1.06, 1.12, 0.94);
+      }
       if (b === 'hiss') {
+        this.mouthSmileGroup.visible = false;
         this.hissMouthGroup.visible = true;
         this.earLPivot.rotation.z = 1.1;
         this.earRPivot.rotation.z = -1.1;
@@ -993,10 +1193,26 @@ export class Noir3DRenderer {
       this.setPupilScale(1.48);
       this.bodyPivot.position.y = 0.42;
       this.bodyPivot.rotation.z = Math.sin(t * 6) * 1.15;
-    } else if (b === 'thinking' || b === 'curtain_peek' || b === 'peek_hide') {
+    } else if (b === 'thinking') {
+      this.thinkBubbleProp.visible = true;
+      this.thinkDots.forEach((dot, i) => {
+        const s = 0.8 + Math.max(0, Math.sin(t * 5 - i * 1.1)) * 0.55;
+        dot.scale.set(s, s, s);
+      });
       this.headPivot.rotation.z = 0.22;
-      this.headPivot.rotation.y = Math.sin(t * 2.2) * 0.35;
-      this.legFR.rotation.x = -0.3 - Math.max(0, Math.sin(t * 4)) * 0.25;
+      this.legFR.rotation.x = -0.32 - Math.max(0, Math.sin(t * 4)) * 0.24;
+    } else if (b === 'curtain_peek') {
+      this.bodyPivot.position.x = -0.16;
+      this.headPivot.rotation.z = 0.24;
+      this.headPivot.rotation.y = Math.sin(t * 2.2) * 0.3;
+      this.setPupilScale(1.38);
+    } else if (b === 'peek_hide') {
+      this.bodyPivot.position.y = 0.36;
+      this.headPivot.rotation.y = Math.sin(t * 1.8) * 0.24;
+      this.earLPivot.rotation.x = 0.16;
+      this.earRPivot.rotation.x = 0.16;
+      this.setPupilScale(1.42);
+      for (const l of [this.legFL, this.legFR, this.legBL, this.legBR]) l.visible = false;
     }
 
     // Smooth camera orbit interpolation
@@ -1019,7 +1235,10 @@ export class Noir3DRenderer {
 
   private start(): void {
     const tick = (now: number) => {
-      if (this.destroyed) return;
+      if (this.destroyed || (typeof document !== 'undefined' && document.hidden)) {
+        this.rafId = 0;
+        return;
+      }
       const dt = this.lastTs ? Math.min(0.05, (now - this.lastTs) / 1000) : 0.016;
       this.lastTs = now;
       this.elapsed += dt;
@@ -1032,8 +1251,46 @@ export class Noir3DRenderer {
   destroy(): void {
     this.destroyed = true;
     cancelAnimationFrame(this.rafId);
-    this.coatTex.dispose();
+    this.rafId = 0;
+
+    const dom = this.renderer.domElement;
+    if (this.onPointerDown) dom.removeEventListener('pointerdown', this.onPointerDown);
+    if (this.onPointerMove) dom.removeEventListener('pointermove', this.onPointerMove);
+    if (this.onPointerUp) {
+      dom.removeEventListener('pointerup', this.onPointerUp);
+      dom.removeEventListener('pointercancel', this.onPointerUp);
+    }
+    if (this.onVisibilityChange && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    }
+
+    const disposedGeoms = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    const disposedTex = new Set<THREE.Texture>();
+    this.scene.traverse((obj: any) => {
+      if (obj.geometry && !disposedGeoms.has(obj.geometry)) {
+        disposedGeoms.add(obj.geometry);
+        obj.geometry.dispose();
+      }
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (disposedMats.has(m)) continue;
+          disposedMats.add(m);
+          if (m.map && !disposedTex.has(m.map)) {
+            disposedTex.add(m.map);
+            m.map.dispose();
+          }
+          m.dispose();
+        }
+      }
+    });
+    if (!disposedTex.has(this.coatTex)) this.coatTex.dispose();
+    if (!disposedTex.has(this.shadowTex)) this.shadowTex.dispose();
+    for (const tex of this.zzzTextures) {
+      if (!disposedTex.has(tex)) tex.dispose();
+    }
     this.renderer.dispose();
-    this.renderer.domElement.remove?.();
+    dom.remove?.();
   }
 }

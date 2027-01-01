@@ -378,9 +378,17 @@ export function mountPlaygroundArena(
 
   let renderMode: '2.5d' | '3d' = '2.5d';
   let renderer3d: any = null;
+  let resizeObserver3d: ResizeObserver | null = null;
+  let onWindowResize3d: (() => void) | null = null;
   let lastTalkSig = '';
 
   const stop3D = () => {
+    try { resizeObserver3d?.disconnect(); } catch {}
+    resizeObserver3d = null;
+    if (onWindowResize3d) {
+      window.removeEventListener('resize', onWindowResize3d);
+      onWindowResize3d = null;
+    }
     try { renderer3d?.destroy?.(); } catch {}
     renderer3d = null;
     host3DEl?.classList.add('hidden');
@@ -408,10 +416,23 @@ export function mountPlaygroundArena(
           container: host3DEl,
           coat: ctrl.getCoat(),
           width: Math.max(260, host3DEl.clientWidth || 360),
-          height: 240,
+          height: Math.max(200, host3DEl.clientHeight || 240),
           interactiveOrbit: true,
         });
         renderer3d.setBehavior(ctrl.getCurrentBehavior());
+        const doResize = () => {
+          if (!renderer3d || !host3DEl) return;
+          const rw = host3DEl.clientWidth;
+          const rh = host3DEl.clientHeight;
+          if (rw > 0 && rh > 0) renderer3d.resize?.(rw, rh);
+        };
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserver3d = new ResizeObserver(doResize);
+          resizeObserver3d.observe(host3DEl);
+        } else {
+          onWindowResize3d = doResize;
+          window.addEventListener('resize', onWindowResize3d);
+        }
       } catch (err: any) {
         host3DEl.innerHTML = `<div class="httyc-pg-3d-loading">3D WebGL unavailable: ${escHtml(err?.message || 'error')}</div>`;
       }

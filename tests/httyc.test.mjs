@@ -362,3 +362,76 @@ test('runtime startBehavior routes 14 action sounds through ActionRegistry and t
   assert.ok(!talkBlock.includes('const talkRules'), 'talkToCat must not keep duplicate built-in talkRules array');
   assert.ok(!talkBlock.includes('(blep|tongue)'), 'talkToCat must not hardcode blep regex outside ActionRegistry');
 });
+
+test('Shared coat & prop palettes match character.json (calico/obsidian/light/dark)', async () => {
+  const { HTTYC_COAT_PALETTE, HTTYC_PROP_PALETTE, resolveCoatPalette } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'character/packs/noir/character.json'), 'utf8'));
+  assert.equal(pack.coats.calico.primary, HTTYC_COAT_PALETTE.calico.primary);
+  assert.equal(pack.coats.calico.closedLid, HTTYC_COAT_PALETTE.calico.closedLid);
+  assert.equal(pack.coats.obsidian.primary, HTTYC_COAT_PALETTE.obsidian.primary);
+  assert.equal(pack.coats.obsidian.closedLid, '#f9cf4a', 'Obsidian closed lids must stay amber for visibility');
+  assert.deepEqual(pack.coats.light, pack.coats.calico);
+  assert.deepEqual(pack.coats.dark, pack.coats.obsidian);
+  assert.equal(resolveCoatPalette('dark').closedLid, '#f9cf4a');
+  assert.equal(resolveCoatPalette('light').primary, '#fffaf0');
+  assert.equal(HTTYC_PROP_PALETTE.foodBowl, '#a34e37');
+  assert.equal(HTTYC_PROP_PALETTE.waterLiquid, '#5aa9e6');
+  assert.equal(HTTYC_PROP_PALETTE.litterTray, '#6f9c88');
+});
+
+test('2.5D CSS defines all referenced keyframes and reduced-motion guard', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'dist/httyc.css'), 'utf8');
+  const definedKf = new Set([...css.matchAll(/@keyframes\s+([a-zA-Z0-9_-]+)/g)].map((m) => m[1]));
+  const usedKf = new Set([...css.matchAll(/animation(?:-name)?:\s*([a-zA-Z0-9_-]+)/g)].map((m) => m[1]).filter((k) => k !== 'none'));
+  const missing = [...usedKf].filter((k) => !definedKf.has(k));
+  assert.deepEqual(missing, [], `Undefined @keyframes in dist/httyc.css: ${missing.join(', ')}`);
+  assert.ok(css.includes('prefers-reduced-motion: reduce'), 'Missing prefers-reduced-motion guard');
+  assert.ok(css.includes('[data-httyc-theme="dark"] .fa-paw-print'), 'Paw print should support data-httyc-theme="dark"');
+});
+
+test('2.5D spriteTemplate has clean 4 perspectives with volumetric gradients and no stray leaks', () => {
+  const tpl = fs.readFileSync(path.join(ROOT, 'packages/renderer-2d/spriteTemplate.ts'), 'utf8');
+  const iFront = tpl.indexOf('PERSPECTIVE 1:');
+  const iSide = tpl.indexOf('PERSPECTIVE 2:');
+  const i3q = tpl.indexOf('PERSPECTIVE 4:');
+  const iBack = tpl.indexOf('PERSPECTIVE 3:');
+  assert.ok(iFront > 0 && iSide > iFront && i3q > iSide && iBack > i3q);
+  const front = tpl.slice(iFront, iSide);
+  const side = tpl.slice(iSide, i3q);
+  const q3 = tpl.slice(i3q, iBack);
+  const back = tpl.slice(iBack);
+  assert.ok(!front.includes('Crown Highlight (Side View)'));
+  assert.ok(!q3.includes('Crown Highlight (Side View)'));
+  assert.ok(!back.includes('Crown Highlight (Side View)'));
+  assert.ok(!front.includes('cat-yarn-inline') && !back.includes('cat-yarn-inline'));
+  assert.ok(side.includes('cat-yarn-inline') && q3.includes('cat-yarn-inline'));
+  assert.ok(back.includes('url(#httycObsidianGrad)') && back.includes('url(#httycCreamGrad)'));
+  assert.ok(side.includes('url(#httycAmberEyeGrad)') && q3.includes('url(#httycAmberEyeGrad)'));
+});
+
+test('runtime applyCatClasses has zero duplicate or CSS-less toggles', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'packages/renderer-2d/httyc.css'), 'utf8');
+  const runtime = fs.readFileSync(path.join(ROOT, 'apps/embed/runtime.ts'), 'utf8');
+  const applyBlock = runtime.slice(runtime.indexOf('function applyCatClasses('), runtime.indexOf('function renderCatPosition('));
+  const toggles = [...applyBlock.matchAll(/classList\.toggle\('([^']+)'/g)].map((m) => m[1]);
+  const dups = [...new Set(toggles.filter((c, i) => toggles.indexOf(c) !== i))];
+  const dead = [...new Set(toggles.filter((c) => !css.includes('.' + c)))];
+  assert.deepEqual(dups, [], `Duplicate toggles: ${dups.join(', ')}`);
+  assert.deepEqual(dead, [], `CSS-less toggles: ${dead.join(', ')}`);
+});
+
+test('Noir3DRenderer covers all 58 behaviors and preserves state-reset, coat, prop & disposal invariants', async () => {
+  const { BEHAVIOR_WARDROBE } = await import(path.join(ROOT, 'dist/httyc.es.js'));
+  const allIds = BEHAVIOR_WARDROBE.flatMap((g) => g.items.map((it) => it.id));
+  const src3d = fs.readFileSync(path.join(ROOT, 'packages/renderer-3d/Noir3DRenderer.ts'), 'utf8');
+  const missing = allIds.filter((id) => !src3d.includes(`'${id}'`));
+  assert.deepEqual(missing, [], `Missing 3D behaviors: ${missing.join(', ')}`);
+  assert.ok(src3d.includes('this.closedLidMat.color.set(pal.closedLid)'), 'closedLidMat must update on coat switch');
+  assert.ok(src3d.includes('this.headPivot.scale.set(1, 1, 1)'), 'stepPose must reset headPivot.scale');
+  assert.ok(/b === 'ekekek'[\s\S]{0,220}chatterMouthMesh/.test(src3d), 'ekekek must use non-fanged chatterMouthMesh');
+  assert.ok(src3d.includes('kobanCoin'), 'lucky must render Golden Koban coin');
+  assert.ok(src3d.includes('thinkBubbleProp'), 'thinking must render thought bubble');
+  assert.ok(src3d.includes('zzzProp'), 'nap poses must render Zzz');
+  assert.ok(src3d.includes('visibilitychange'), '3D renderer must pause on hidden tab');
+  assert.ok(src3d.includes('this.scene.traverse'), '3D destroy must dispose scene GPU resources');
+});
