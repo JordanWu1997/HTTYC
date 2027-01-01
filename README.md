@@ -201,6 +201,7 @@ await pet.goTo(document.querySelector('#submit-btn'), { mark: true, say: 'Click 
 ### Connecting to Purrfolio
 - **Embedded companion:** Purrfolio runs `npm run sync:httyc` to copy `dist/httyc.es.js`, `dist/httyc-3d.es.js`, `dist/httyc.css`, `dist/index.d.ts`, `dist/sounds/*`, and `dist/stickers/*.gif` into `/kitty/`. Website-mutating LLM tools stay strictly inside Purrfolio.
 - **Standalone / future Linux Desktop Pet:** Enable **External OpenAI Gateway (`/v1/*`)** in Purrfolio Studio (disabled by default) and point `HttycLlmClient` at `https://<your-domain>/v1` or local Ollama / llama.cpp.
+- **Update tutorial:** See [docs/UPDATE_IN_HOST_PAGES.md](./docs/UPDATE_IN_HOST_PAGES.md) for step-by-step instructions to update Purrfolio, GitHub Pages, and any other host website whenever the main `HTTYC` repo changes.
 
 ---
 
@@ -241,5 +242,6 @@ What `audit-materials.mjs` enforces:
 - [2.5D & 3D Cat Specification](./docs/superpowers/specs/2027-01-01-25d-3d-cat-spec.md) — Canonical anatomy, palette, renderer parity & pipeline spec
 - [KITTY_AGENT.md](./KITTY_AGENT.md) — Standalone 2.5D/3D physics, autonomy & architecture guide
 - [docs/ARCHITECTURE_AND_DECISIONS.md](./docs/ARCHITECTURE_AND_DECISIONS.md) — ADRs (`ADR-01`–`ADR-08`), 60fps perf audit & anatomy fixes
+- [docs/UPDATE_IN_HOST_PAGES.md](./docs/UPDATE_IN_HOST_PAGES.md) — Step-by-step tutorial for updating Kitty in Purrfolio, GitHub Pages & other host sites
 - [docs/HANDOFF.md](./docs/HANDOFF.md) — Engineering handoff, invariants & sync commands
 - [docs/ROADMAP.md](./docs/ROADMAP.md) — Completed milestones & planned targets
